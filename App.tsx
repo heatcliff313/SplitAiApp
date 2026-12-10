@@ -4,8 +4,8 @@ import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import type { RootStackParamList } from './src/navigation/types';
-import { ComingSoonScreen } from './src/screens/ComingSoonScreen';
 import { HomeScreen } from './src/screens/HomeScreen';
+import { NewBillScreen } from './src/screens/NewBillScreen';
 import { colors } from './src/theme';
 
 const Stack = createNativeStackNavigator<RootStackParamList>();
@@ -37,8 +37,8 @@ export default function App() {
         >
           <Stack.Screen name="Home" component={HomeScreen} options={{ headerShown: false }} />
           <Stack.Screen
-            name="ComingSoon"
-            component={ComingSoonScreen}
+            name="NewBill"
+            component={NewBillScreen}
             options={{ title: 'Tagihan baru' }}
           />
         </Stack.Navigator>

@@ -1,4 +1,4 @@
 export type RootStackParamList = {
   Home: undefined;
-  ComingSoon: undefined;
+  NewBill: undefined;
 };

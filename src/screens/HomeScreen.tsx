@@ -103,7 +103,7 @@ export function HomeScreen() {
 
       <Button
         label="Mulai tagihan"
-        onPress={() => navigation.navigate('ComingSoon')}
+        onPress={() => navigation.navigate('NewBill')}
         disabled={!canStart}
         accessibilityHint="Membuka alur pembuatan tagihan baru."
       />
