@@ -175,3 +175,10 @@ drop policy if exists "receipts_delete_own" on storage.objects;
 create policy "receipts_delete_own"
   on storage.objects for delete
   using (bucket_id = 'receipts' and (storage.foldername(name))[1] = auth.uid()::text);
+
+-- Peran authenticated (sesi anonim) perlu izin tabel; RLS tetap membatasi baris.
+grant usage on schema public to authenticated;
+grant select, insert, update, delete on public.bills to authenticated;
+grant select, insert, update, delete on public.bill_items to authenticated;
+grant select, insert, update, delete on public.participants to authenticated;
+grant select, insert, update, delete on public.item_assignments to authenticated;

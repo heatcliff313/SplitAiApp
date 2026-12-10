@@ -3,14 +3,28 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { NewBillScreen } from '../NewBillScreen';
 import { pickFromCamera, pickFromLibrary } from '../../lib/receiptPicker';
+import {
+  discardPreparedPhoto,
+  prepareReceiptPhoto,
+  preparedPhotoExists,
+} from '../../lib/receiptImage';
 
 jest.mock('../../lib/receiptPicker', () => ({
   pickFromCamera: jest.fn(),
   pickFromLibrary: jest.fn(),
 }));
 
+jest.mock('../../lib/receiptImage', () => ({
+  prepareReceiptPhoto: jest.fn(),
+  discardPreparedPhoto: jest.fn(),
+  preparedPhotoExists: jest.fn(),
+}));
+
 const cameraMock = pickFromCamera as jest.MockedFunction<typeof pickFromCamera>;
 const libraryMock = pickFromLibrary as jest.MockedFunction<typeof pickFromLibrary>;
+const prepareMock = prepareReceiptPhoto as jest.MockedFunction<typeof prepareReceiptPhoto>;
+const discardMock = discardPreparedPhoto as jest.MockedFunction<typeof discardPreparedPhoto>;
+const existsMock = preparedPhotoExists as jest.MockedFunction<typeof preparedPhotoExists>;
 
 const photo = {
   uri: 'file:///tmp/struk.jpg',
@@ -36,6 +50,13 @@ function renderScreen() {
 
 beforeEach(() => {
   jest.clearAllMocks();
+  prepareMock.mockImplementation(async (picked) => ({
+    ...picked,
+    fileSize: 480_000,
+    warning: null,
+  }));
+  discardMock.mockResolvedValue();
+  existsMock.mockResolvedValue(true);
 });
 
 describe('NewBillScreen', () => {
@@ -74,6 +95,23 @@ describe('NewBillScreen', () => {
     expect(await screen.findByTestId('preview-image')).toBeOnTheScreen();
     expect(screen.getByText('Galeri')).toBeOnTheScreen();
     expect(screen.getByText('Ganti foto')).toBeOnTheScreen();
+    expect(screen.getByText(/1200 x 1600 piksel/)).toBeOnTheScreen();
+  });
+
+  it('menampilkan peringatan foto tanpa memblokir', async () => {
+    cameraMock.mockResolvedValue({ status: 'picked', photo });
+    prepareMock.mockResolvedValue({
+      ...photo,
+      fileSize: 100_000,
+      warning: 'Foto mungkin gelap atau kurang tajam. Periksa hasilnya; Anda tetap bisa melanjutkan.',
+    });
+
+    await renderScreen();
+    await fireEvent.press(screen.getByText('Ambil dengan kamera'));
+
+    expect(await screen.findByText('Periksa foto')).toBeOnTheScreen();
+    expect(screen.getByText(/Foto mungkin gelap/)).toBeOnTheScreen();
+    expect(screen.getByTestId('preview-image')).toBeOnTheScreen();
   });
 
   it('menghapus pratinjau tanpa galat', async () => {
@@ -87,6 +125,32 @@ describe('NewBillScreen', () => {
 
     expect(screen.queryByTestId('preview-image')).toBeNull();
     expect(screen.getByText('Ambil dengan kamera')).toBeOnTheScreen();
+    expect(discardMock).toHaveBeenCalledWith(photo.uri);
+  });
+
+  it('membersihkan berkas lama saat foto diganti', async () => {
+    cameraMock.mockResolvedValue({ status: 'picked', photo });
+    prepareMock
+      .mockResolvedValueOnce({
+        ...photo,
+        uri: 'file:///cache/pertama.jpg',
+        fileSize: 400_000,
+        warning: null,
+      })
+      .mockResolvedValueOnce({
+        ...photo,
+        uri: 'file:///cache/kedua.jpg',
+        fileSize: 420_000,
+        warning: null,
+      });
+
+    await renderScreen();
+    await fireEvent.press(screen.getByText('Ambil dengan kamera'));
+    expect(await screen.findByTestId('preview-image')).toBeOnTheScreen();
+
+    await fireEvent.press(screen.getByText('Ganti foto'));
+
+    expect(discardMock).toHaveBeenCalledWith('file:///cache/pertama.jpg');
   });
 
   it('menampilkan pesan saat foto tidak dapat dibaca', async () => {
