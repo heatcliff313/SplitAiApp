@@ -38,19 +38,23 @@ Aplikasi mobile pembagi tagihan berbasis AI. Foto struk, tentukan pemesan tiap i
 
    Tanpa `.env`, aplikasi tetap menyala dan menampilkan panduan konfigurasi.
 
-5. Untuk fitur bacaan struk, simpan kunci DeepSeek sebagai rahasia Edge Function:
+5. Deploy layanan bacaan struk dan simpan kunci DeepSeek sebagai rahasia Edge Function:
 
    ```bash
-   supabase secrets set DEEPSEEK_API_KEY=...
+   npx supabase link --project-ref <project-ref>
+   npx supabase functions deploy extract-receipt
+   npx supabase secrets set DEEPSEEK_API_KEY=...
    ```
 
-   Kunci tidak boleh masuk ke aplikasi, `.env`, atau log.
+   Kunci tidak boleh masuk ke aplikasi, `.env`, atau log. Edge Function memakai model `deepseek-flash` dengan input gambar dan mengembalikan JSON terstruktur.
 
 ## Perintah
 
 ```bash
 npm run typecheck   # tsc --noEmit
 npm test            # jest
+npm run check:edge  # deno check Edge Function
+npm run test:edge   # deno test Edge Function
 npx expo-doctor     # pemeriksaan konfigurasi Expo
 ```
 

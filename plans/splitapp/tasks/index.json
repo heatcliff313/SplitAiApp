@@ -43,7 +43,7 @@
         "deno check supabase/functions/extract-receipt/index.ts",
         "deno test"
       ],
-      "status": "todo",
+      "status": "done",
       "dependsOn": [
         "T-01"
       ]

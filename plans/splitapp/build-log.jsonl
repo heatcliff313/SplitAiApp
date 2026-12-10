@@ -2,3 +2,5 @@
 {"at":"2026-12-10T08:29:01.842Z","task":"T-01","from":"doing","to":"done","note":"tsc lulus; 15/15 tes; expo-doctor 20/20; bundel Android lulus; uji kamera perangkat menunggu .env"}
 {"at":"2026-12-10T08:52:19.712Z","task":"T-02","from":"todo","to":"doing","note":"mulai pratinjau, kompresi, dan ganti foto"}
 {"at":"2026-12-10T08:54:26.436Z","task":"T-02","from":"doing","to":"done","note":"tsc lulus; 27/27 tes; expo-doctor 20/20; bundel Android lulus; kompresi, metadata, peringatan foto selesai; uji perangkat menunggu"}
+{"at":"2026-12-10T09:01:58.423Z","task":"T-03","from":"todo","to":"doing","note":"mulai layanan ekstraksi struk DeepSeek"}
+{"at":"2026-12-10T09:05:18.400Z","task":"T-03","from":"doing","to":"done","note":"deno check lulus; 14/14 tes edge lulus; tsc lulus; 27/27 tes app; expo-doctor 20/20; deploy dan uji DeepSeek menunggu kunci"}
