@@ -22,8 +22,8 @@
     "T-18": "todo"
   },
   "foundation": {
-    "status": "belum-disiapkan",
-    "notes": "Task mengasumsikan fondasi sudah ada: proyek Expo + TypeScript, sesi anonim Supabase, tabel bills/bill_items/participants/item_assignments dengan aturan akses baris, penyimpanan foto, komponen tampilan, dan konfigurasi pengujian. Siapkan fondasi ini sebelum T-01."
+    "status": "siap-menunggu-konfigurasi",
+    "notes": "Fondasi Expo + TypeScript, sesi anonim Supabase, skema bills/bill_items/participants/item_assignments dengan RLS, storage foto, UI kit, dan Jest sudah siap. Preflight --strict lulus, typecheck lulus, 4 tes lulus, expo-doctor 20/20, dan export Android lulus. Isi .env Supabase dan jalankan migrasi sebelum menguji alur di perangkat."
   },
   "updatedAt": "2026-12-10T00:00:00.000Z"
 }
