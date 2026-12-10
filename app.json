@@ -1,0 +1,38 @@
+{
+  "expo": {
+    "name": "SplitApp",
+    "slug": "splitapp",
+    "scheme": "splitapp",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "light",
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "com.splitapp.mobile"
+    },
+    "android": {
+      "package": "com.splitapp.mobile",
+      "adaptiveIcon": {
+        "backgroundColor": "#E6F4FE",
+        "foregroundImage": "./assets/android-icon-foreground.png",
+        "backgroundImage": "./assets/android-icon-background.png",
+        "monochromeImage": "./assets/android-icon-monochrome.png"
+      },
+      "predictiveBackGestureEnabled": false
+    },
+    "web": {
+      "favicon": "./assets/favicon.png"
+    },
+    "plugins": [
+      "expo-secure-store",
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "SplitApp membutuhkan akses galeri untuk memilih foto struk.",
+          "cameraPermission": "SplitApp membutuhkan kamera untuk memotret struk."
+        }
+      ]
+    ]
+  }
+}

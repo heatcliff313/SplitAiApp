@@ -1,0 +1,29 @@
+{
+  "phase": "ready",
+  "gates": { "G0": true, "G1": true, "G2": true, "G3": true, "G4": true, "G5": true, "G6": true },
+  "taskStatus": {
+    "T-01": "todo",
+    "T-02": "todo",
+    "T-03": "todo",
+    "T-04": "todo",
+    "T-05": "todo",
+    "T-06": "todo",
+    "T-07": "todo",
+    "T-08": "todo",
+    "T-09": "todo",
+    "T-10": "todo",
+    "T-11": "todo",
+    "T-12": "todo",
+    "T-13": "todo",
+    "T-14": "todo",
+    "T-15": "todo",
+    "T-16": "todo",
+    "T-17": "todo",
+    "T-18": "todo"
+  },
+  "foundation": {
+    "status": "belum-disiapkan",
+    "notes": "Task mengasumsikan fondasi sudah ada: proyek Expo + TypeScript, sesi anonim Supabase, tabel bills/bill_items/participants/item_assignments dengan aturan akses baris, penyimpanan foto, komponen tampilan, dan konfigurasi pengujian. Siapkan fondasi ini sebelum T-01."
+  },
+  "updatedAt": "2026-12-10T00:00:00.000Z"
+}

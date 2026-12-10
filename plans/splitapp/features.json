@@ -1,0 +1,84 @@
+{
+  "features": [
+    {
+      "id": "F-01",
+      "name": "Unggah Struk",
+      "summary": "Pengguna dapat memotret struk fisik atau memilih foto dari galeri, lalu memeriksa pratinjaunya sebelum diproses.",
+      "spec": "### Tujuan\nMemasukkan struk fisik ke aplikasi dengan cepat dan tanpa kebingungan soal izin.\n\n### Yang dibutuhkan\n- Tombol unggah dengan pilihan kamera atau galeri\n- Izin diminta saat kamera dipilih; penolakan menampilkan penjelasan dan jalur galeri\n- Pratinjau foto dengan opsi ganti atau hapus\n- Foto diperkecil agar unggahan cepat namun tetap terbaca\n- Peringatan bila foto buram, terpotong, atau bukan struk\n- Tanpa jaringan, pengguna diberi tahu bahwa pemrosesan menunggu koneksi",
+      "icon": "file",
+      "status": "planned",
+      "source": "S1",
+      "dependsOn": []
+    },
+    {
+      "id": "F-02",
+      "name": "Ekstraksi Struk AI",
+      "summary": "Foto struk diubah menjadi daftar item dan biaya terstruktur, dengan penanda untuk angka yang meragukan.",
+      "spec": "### Tujuan\nMengubah foto struk menjadi angka yang siap dibagi tanpa mengetik ulang.\n\n### Yang dibutuhkan\n- Proses otomatis setelah foto dikonfirmasi, dengan indikator kemajuan\n- Hasil memuat item, jumlah, harga satuan, diskon, biaya layanan, pajak, dan total\n- Angka yang meragukan ditandai agar mudah diperiksa\n- Gagal baca atau waktu habis menampilkan opsi coba lagi atau isi manual\n- Hasil tersimpan pada tagihan sehingga bisa ditinggalkan lalu dibuka lagi\n- Foto tidak pernah terlihat oleh sesi lain",
+      "icon": "search",
+      "status": "planned",
+      "source": "S1",
+      "dependsOn": ["F-01"]
+    },
+    {
+      "id": "F-03",
+      "name": "Koreksi Hasil Struk",
+      "summary": "Pengguna dapat memperbaiki item dan biaya hasil bacaan agar angka yang dipakai benar-benar sesuai struk.",
+      "spec": "### Tujuan\nMemastikan angka yang dipakai tetap benar meski bacaan otomatis keliru.\n\n### Yang dibutuhkan\n- Ubah nama, jumlah, dan harga item\n- Tambah item yang terlewat dan hapus item yang salah\n- Ubah diskon, biaya layanan, pajak, dan total\n- Hitungan ulang langsung terlihat setelah setiap perubahan\n- Peringatan bila jumlah item tidak cocok dengan total struk\n- Opsi memproses ulang foto yang sama atau mengunggah foto lain",
+      "icon": "settings",
+      "status": "planned",
+      "source": "S6",
+      "dependsOn": ["F-02"]
+    },
+    {
+      "id": "F-04",
+      "name": "Kelola Peserta",
+      "summary": "Daftar teman yang ikut patungan dikelola tanpa akun, lengkap dengan pencegahan nama ganda.",
+      "spec": "### Tujuan\nMencatat siapa saja yang ikut patungan tanpa menambah beban pendaftaran.\n\n### Yang dibutuhkan\n- Tambah nama peserta satu per satu atau beberapa sekaligus\n- Nama ganda dicegah dengan penanda yang jelas\n- Minimal dua peserta sebelum pembagian dimulai\n- Hapus peserta dengan konfirmasi bila sudah memiliki item\n- Daftar peserta tersimpan bersama tagihan",
+      "icon": "users",
+      "status": "planned",
+      "source": "S1",
+      "dependsOn": []
+    },
+    {
+      "id": "F-05",
+      "name": "Penugasan Item",
+      "summary": "Setiap item ditugaskan ke satu orang atau dibagi rata ke beberapa orang hanya dengan beberapa ketukan.",
+      "spec": "### Tujuan\nMenentukan siapa memesan apa dengan sentuhan sederhana.\n\n### Yang dibutuhkan\n- Ketuk item untuk membuka pilihan peserta\n- Satu item bisa ditugaskan ke satu orang atau dibagi rata ke beberapa orang\n- Item yang belum ditugaskan ditandai agar tidak terlewat\n- Aksi cepat untuk menugaskan semua peserta pada item bersama\n- Perubahan penugasan langsung memperbarui total sementara",
+      "icon": "dashboard",
+      "status": "planned",
+      "source": "S1",
+      "dependsOn": ["F-03", "F-04"]
+    },
+    {
+      "id": "F-06",
+      "name": "Hitung Pembagian",
+      "summary": "Diskon, biaya layanan, dan pajak dibagi proporsional, lalu total tiap orang ditampilkan dengan pilihan pembulatan.",
+      "spec": "### Tujuan\nMenghitung bagian tiap orang secara adil, termasuk biaya tambahan dan pilihan pembulatan.\n\n### Yang dibutuhkan\n- Total dasar tiap orang dari item yang ditugaskan\n- Diskon, biaya layanan, dan pajak dialokasikan proporsional terhadap nilai pesanan\n- Jumlah semua bagian sama dengan total tagihan\n- Peringatan bila masih ada item tanpa peserta\n- Rincian per orang dapat dibuka untuk memeriksa asal angka\n- Pilihan nominal apa adanya atau bulat ke atas ke kelipatan lima ratus rupiah, dengan selisih ditampilkan terpisah",
+      "icon": "chart",
+      "status": "planned",
+      "source": "S1",
+      "dependsOn": ["F-05"]
+    },
+    {
+      "id": "F-07",
+      "name": "Rekap Siap Bagikan",
+      "summary": "Hasil pembagian disusun menjadi teks rapi yang bisa disalin atau dikirim langsung ke grup WhatsApp.",
+      "spec": "### Tujuan\nMembagikan hasil pembagian ke grup tanpa mengetik ulang.\n\n### Yang dibutuhkan\n- Ringkasan berisi nama tempat, tanggal, total, dan bagian tiap orang\n- Teks memakai pemisah ribuan Indonesia dan menyebut mode pembulatan\n- Tombol salin menyalin seluruh teks ke papan klip\n- Tombol bagikan membuka daftar aplikasi termasuk WhatsApp\n- Bila berbagi gagal, teks tetap dapat disalin manual\n- Teks tetap terbaca di layar kecil dan saat ukuran huruf diperbesar",
+      "icon": "chat",
+      "status": "planned",
+      "source": "S5",
+      "dependsOn": ["F-06"]
+    },
+    {
+      "id": "F-08",
+      "name": "Riwayat Tagihan",
+      "summary": "Tagihan lama tersimpan dan dapat dibuka, diubah, atau dihapus beserta fotonya kapan saja.",
+      "spec": "### Tujuan\nMembuka kembali tagihan lama untuk dicek atau dibagikan ulang.\n\n### Yang dibutuhkan\n- Daftar tagihan terbaru dengan nama tempat, tanggal, dan total\n- Buka tagihan untuk melihat item, peserta, dan hasil pembagian\n- Ubah tagihan lama lalu simpan perubahan\n- Hapus tagihan beserta fotonya dengan konfirmasi\n- Tanda jelas untuk tagihan yang belum selesai atau belum tersinkron\n- Daftar tetap dapat dibuka saat offline dari salinan lokal",
+      "icon": "calendar",
+      "status": "planned",
+      "source": "S4",
+      "dependsOn": ["F-07"]
+    }
+  ]
+}

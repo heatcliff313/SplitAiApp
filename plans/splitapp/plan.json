@@ -1,0 +1,65 @@
+{
+  "schema": 1,
+  "app": {
+    "name": "SplitApp",
+    "platform": "mobile",
+    "stack": ["expo", "react-native", "typescript", "supabase", "deno-edge-function"],
+    "idea": "Aplikasi mobile split bill pintar berbasis AI: unggah foto struk, ekstraksi item otomatis, tugaskan item ke peserta, hitung pajak dan biaya proporsional, lalu bagikan rekap ke WhatsApp tanpa registrasi."
+  },
+  "audience": { "experience": "pemula", "language": "id" },
+  "limits": { "maxFeatures": 9, "maxTasksPerFeature": 6, "maxTotalTasks": 40, "maxPromptChars": 9000 },
+  "prd": { "depth": "detail" },
+  "sources": [
+    {
+      "id": "S1",
+      "text": "Ide: aplikasi mobile split bill pintar berbasis AI untuk nongkrong dan makan bersama. Pengguna memasukkan nama teman, mengunggah foto struk, lalu AI membaca item, diskon, service charge, dan pajak. Pengguna mengetuk item untuk menentukan pemesan, baik satu orang maupun dibagi rata, lalu sistem menghitung pembagian pajak dan biaya secara proporsional. Tersedia opsi nominal mentah atau pembulatan, dan hasilnya siap disalin ke grup WhatsApp tanpa layar registrasi."
+    },
+    {
+      "id": "S2",
+      "text": "Jawaban: simpan data di PostgreSQL Supabase memakai Supabase Anonymous Auth (signInAnonymously), sehingga pengguna langsung memakai aplikasi tanpa registrasi. Riwayat tagihan dan foto struk tersimpan aman di server yang terisolasi per perangkat dengan Row Level Security (RLS)."
+    },
+    {
+      "id": "S3",
+      "text": "Jawaban: kunci API DeepSeek disimpan di backend, bukan di dalam aplikasi."
+    },
+    {
+      "id": "S4",
+      "text": "Jawaban: tagihan lama disimpan sebagai riwayat, dapat dibuka lagi, diubah, dan dihapus beserta fotonya."
+    },
+    {
+      "id": "S5",
+      "text": "Jawaban: hasil pembagian dibagikan sebagai teks yang disalin atau dikirim ke WhatsApp."
+    },
+    {
+      "id": "S6",
+      "text": "Jawaban: bila AI salah membaca, pengguna dapat mengoreksi item secara manual dan mengunggah ulang foto."
+    }
+  ],
+  "assumptions": [
+    {
+      "id": "A1",
+      "text": "Struk yang dipakai adalah struk restoran atau kafe berbahasa Indonesia dengan mata uang rupiah.",
+      "impact": "Bila dibutuhkan struk multi-bahasa atau mata uang lain, bacaan otomatis dan tampilan nominal perlu diperluas."
+    },
+    {
+      "id": "A2",
+      "text": "Satu tagihan hanya memuat satu struk.",
+      "impact": "Dukungan beberapa struk dalam satu tagihan ditunda ke versi berikutnya."
+    },
+    {
+      "id": "A3",
+      "text": "Pembulatan dilakukan ke atas ke kelipatan lima ratus rupiah per orang, dan selisihnya ditampilkan terpisah.",
+      "impact": "Perubahan aturan pembulatan mengubah mesin hitung, tampilan rincian, dan teks rekap."
+    },
+    {
+      "id": "A4",
+      "text": "Batas MVP adalah 20 peserta dan 60 item per tagihan.",
+      "impact": "Tagihan yang lebih besar memerlukan penyesuaian tampilan dan pengujian performa."
+    },
+    {
+      "id": "A5",
+      "text": "Foto struk disimpan sampai pengguna menghapus tagihan; belum ada penghapusan otomatis berbasis waktu.",
+      "impact": "Kebijakan retensi otomatis dan pemberitahuan privasi ditambahkan setelah MVP."
+    }
+  ]
+}

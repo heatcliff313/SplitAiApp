@@ -1,0 +1,292 @@
+{
+  "tasks": [
+    {
+      "id": "T-01",
+      "featureId": "F-01",
+      "title": "Ambil foto struk dengan kamera",
+      "description": "Layar unggah meminta izin kamera saat dibutuhkan, menampilkan pratinjau, dan menyediakan jalur galeri bila izin ditolak.",
+      "prompt": "Konteks proyek\n- Fitur: Unggah Struk\n- Stack: Expo (React Native + TypeScript), Supabase (auth anonim, PostgreSQL, penyimpanan foto), dan layanan server DeepSeek (jangan ganti).\n- Fondasi sudah ada: proyek Expo, sesi anonim, tabel dengan aturan akses baris, penyimpanan foto, komponen tampilan, dan konfigurasi pengujian. JANGAN membuat ulang fondasi, autentikasi, database, UI kit, atau template.\n\nKonteks platform\n- Expo/React Native, target Android dan iOS.\n- Sesi disimpan di SecureStore/Keychain, bukan AsyncStorage biasa.\n- Tangani izin ditolak dan kondisi offline sebagai jalur normal.\n\nTujuan\nMenyediakan tombol unggah yang membuka pilihan kamera atau galeri, meminta izin kamera hanya saat dibutuhkan, dan menampilkan pratinjau foto. Pekerjaan dianggap selesai bila pengguna dapat mengambil foto, membatalkan tanpa galat, dan tetap punya jalur galeri saat izin kamera ditolak.\n\nRuang lingkup\n- Sentuh: layar tambah tagihan, komponen pemilih gambar, penanganan izin kamera, dan pesan galat.\n- Jangan sentuh: layar hasil bacaan dan pengelolaan peserta.\n\nLangkah\n1. Baca komponen pemilih gambar dan pola izin yang sudah ada di fondasi, lalu pakai ulang tanpa menambah pustaka.\n2. Tampilkan dua pilihan: kamera dan galeri. Minta izin kamera hanya setelah pengguna memilih kamera.\n3. Bila izin ditolak, tampilkan penjelasan singkat dan tombol menuju galeri atau pengisian manual.\n4. Setelah foto diambil atau dipilih, tampilkan pratinjau dan simpan berkas sementara di ruang aplikasi.\n5. Tangani pembatalan, kamera tidak tersedia, dan berkas tidak terbaca tanpa membuat aplikasi berhenti.\n6. Bila perangkat offline, beri tahu bahwa pemrosesan menunggu koneksi dan izinkan pengguna menyimpan draf foto.\n\nBatasan\n- Tanpa dependency baru kecuali yang sudah tersedia di fondasi.\n- Tanpa mengubah bentuk data yang dipakai fitur lain.\n- Tanpa menulis kunci rahasia atau isi berkas lingkungan.\n\nKriteria penerimaan\n- [ ] Tombol unggah menampilkan pilihan kamera dan galeri\n- [ ] Izin kamera hanya diminta setelah pengguna memilih kamera\n- [ ] Penolakan izin menampilkan penjelasan dan jalur galeri\n- [ ] Pembatalan kembali ke layar sebelumnya tanpa galat\n- [ ] Foto terpilih tampil di pratinjau\n\nVerifikasi\n- npx tsc --noEmit\n- npm test\n- npx expo-doctor\n\n- Coba manual: buka layar tambah tagihan, coba kamera, tolak izin, lalu pilih foto dari galeri.",
+      "verification": [
+        "npx tsc --noEmit",
+        "npm test",
+        "npx expo-doctor"
+      ],
+      "status": "todo",
+      "dependsOn": []
+    },
+    {
+      "id": "T-02",
+      "featureId": "F-01",
+      "title": "Pratinjau dan ganti foto struk",
+      "description": "Foto struk dapat diganti, dihapus, dan diperkecil sebelum dikirim tanpa membuat tagihan ganda.",
+      "prompt": "Konteks proyek\n- Fitur: Unggah Struk\n- Stack: Expo (React Native + TypeScript), Supabase (auth anonim, PostgreSQL, penyimpanan foto), dan layanan server DeepSeek (jangan ganti).\n- Fondasi sudah ada: proyek Expo, sesi anonim, tabel dengan aturan akses baris, penyimpanan foto, komponen tampilan, dan konfigurasi pengujian. JANGAN membuat ulang fondasi, autentikasi, database, UI kit, atau template.\n\nKonteks platform\n- Expo/React Native, target Android dan iOS.\n- Sesi disimpan di SecureStore/Keychain, bukan AsyncStorage biasa.\n- Tangani izin ditolak dan kondisi offline sebagai jalur normal.\n\nTujuan\nMelengkapi pratinjau foto dengan aksi ganti, hapus, dan perbaikan ukuran sebelum dikirim. Pekerjaan dianggap selesai bila foto besar diperkecil tanpa kehilangan keterbacaan dan pengguna dapat mengganti foto tanpa membuat tagihan ganda.\n\nRuang lingkup\n- Sentuh: layar pratinjau, pengolahan ukuran foto, dan penyimpanan berkas sementara.\n- Jangan sentuh: pemanggilan layanan bacaan dan penyimpanan tagihan permanen.\n\nLangkah\n1. Tampilkan foto dalam bingkai yang dapat diperbesar sederhana, dengan tombol ganti dan hapus.\n2. Perkecil sisi terpanjang menjadi maksimal 1600 piksel dan jaga ukuran berkas di bawah 1,5 MB.\n3. Hapus data lokasi dan metadata yang tidak diperlukan sebelum unggah.\n4. Bila foto terlalu gelap atau buram, tampilkan saran mengambil ulang namun tetap izinkan lanjut.\n5. Pastikan mengganti foto menimpa berkas sementara, bukan membuat unggahan baru.\n6. Tangani berkas yang hilang saat aplikasi dibuka kembali dari latar belakang.\n\nBatasan\n- Tanpa dependency baru kecuali yang sudah tersedia di fondasi.\n- Tanpa mengubah bentuk data yang dipakai fitur lain.\n- Tanpa menulis kunci rahasia atau isi berkas lingkungan.\n\nKriteria penerimaan\n- [ ] Foto tampil dan dapat diganti atau dihapus\n- [ ] Ukuran foto berkurang dan tetap terbaca\n- [ ] Metadata lokasi tidak ikut terkirim\n- [ ] Peringatan foto gelap muncul tanpa memblokir\n- [ ] Mengganti foto tidak membuat tagihan baru\n\nVerifikasi\n- npx tsc --noEmit\n- npm test\n- npx expo-doctor\n\n- Coba manual: pilih foto besar, ganti dengan foto lain, hapus, lalu ulangi setelah aplikasi dibuka dari latar belakang.",
+      "verification": [
+        "npx tsc --noEmit",
+        "npm test",
+        "npx expo-doctor"
+      ],
+      "status": "todo",
+      "dependsOn": [
+        "T-01"
+      ]
+    },
+    {
+      "id": "T-03",
+      "featureId": "F-02",
+      "title": "Buat layanan ekstraksi struk di server",
+      "description": "Layanan server memverifikasi sesi, mengambil foto milik sesi, memanggil DeepSeek, dan mengembalikan hasil terstruktur.",
+      "prompt": "Konteks proyek\n- Fitur: Ekstraksi Struk AI\n- Stack: Expo (React Native + TypeScript), Supabase (auth anonim, PostgreSQL, penyimpanan foto), dan layanan server DeepSeek (jangan ganti).\n- Fondasi sudah ada: proyek Expo, sesi anonim, tabel dengan aturan akses baris, penyimpanan foto, komponen tampilan, dan konfigurasi pengujian. JANGAN membuat ulang fondasi, autentikasi, database, UI kit, atau template.\n\nKonteks platform\n- Expo/React Native, target Android dan iOS.\n- Sesi disimpan di SecureStore/Keychain, bukan AsyncStorage biasa.\n- Tangani izin ditolak dan kondisi offline sebagai jalur normal.\n- Layanan server berjalan di lingkungan Supabase dan hanya dipanggil oleh aplikasi Expo dengan sesi anonim yang sah.\n\nTujuan\nMembuat layanan server yang memverifikasi sesi, mengambil foto milik sesi tersebut, memanggil DeepSeek, dan mengembalikan item serta biaya dalam bentuk terstruktur. Pekerjaan dianggap selesai bila permintaan tanpa sesi sah ditolak, foto milik sesi lain tidak dapat dibaca, dan kegagalan layanan AI menghasilkan pesan yang bisa dicoba ulang.\n\nRuang lingkup\n- Sentuh: layanan server ekstraksi struk, validasi masukan, pemanggilan DeepSeek, dan pengujian dengan tiruan layanan AI.\n- Jangan sentuh: tampilan aplikasi, unggahan foto, dan penyimpanan tagihan.\n\nLangkah\n1. Baca pola layanan server dan aturan akses baris yang sudah ada di fondasi.\n2. Terima pengenal tagihan dan lokasi foto, lalu pastikan pemanggil adalah pemilik sesi.\n3. Ambil foto dari penyimpanan, batasi ukuran, dan tolak berkas yang bukan gambar.\n4. Susun permintaan ke DeepSeek dengan daftar kolom wajib dan minta jawaban terstruktur: item, jumlah, harga satuan, diskon, biaya layanan, pajak, total, serta penanda keraguan.\n5. Batasi waktu tunggu 30 detik, ulangi sekali khusus galat sementara, dan petakan kegagalan ke kode pesan yang jelas.\n6. Jangan mencatat isi foto atau kunci DeepSeek di log; catat hanya pengenal permintaan dan durasi.\n7. Tambahkan pengujian dengan jawaban AI tiruan, termasuk jawaban cacat dan waktu habis.\n\nBatasan\n- Tanpa dependency baru kecuali yang sudah tersedia di fondasi.\n- Tanpa mengubah bentuk data yang dipakai fitur lain.\n- Tanpa menulis kunci rahasia atau isi berkas lingkungan.\n\nKriteria penerimaan\n- [ ] Permintaan tanpa sesi sah ditolak\n- [ ] Foto milik sesi lain tidak dapat diambil\n- [ ] Jawaban sukses memuat item dan seluruh biaya\n- [ ] Jawaban cacat menghasilkan pesan yang dapat dicoba ulang\n- [ ] Kunci DeepSeek dan isi foto tidak muncul di log\n\nVerifikasi\n- npx tsc --noEmit\n- npm test\n- npx expo-doctor\n- deno check supabase/functions/extract-receipt/index.ts\n- deno test\n- Coba manual: panggil layanan dengan sesi sah dan tanpa sesi, lalu bandingkan pesan galat yang muncul.",
+      "verification": [
+        "npx tsc --noEmit",
+        "npm test",
+        "npx expo-doctor",
+        "deno check supabase/functions/extract-receipt/index.ts",
+        "deno test"
+      ],
+      "status": "todo",
+      "dependsOn": [
+        "T-01"
+      ]
+    },
+    {
+      "id": "T-04",
+      "featureId": "F-02",
+      "title": "Kirim foto struk ke layanan AI",
+      "description": "Aplikasi mengunggah foto, memanggil layanan ekstraksi, menampilkan kemajuan, dan menangani gagal atau offline.",
+      "prompt": "Konteks proyek\n- Fitur: Ekstraksi Struk AI\n- Stack: Expo (React Native + TypeScript), Supabase (auth anonim, PostgreSQL, penyimpanan foto), dan layanan server DeepSeek (jangan ganti).\n- Fondasi sudah ada: proyek Expo, sesi anonim, tabel dengan aturan akses baris, penyimpanan foto, komponen tampilan, dan konfigurasi pengujian. JANGAN membuat ulang fondasi, autentikasi, database, UI kit, atau template.\n\nKonteks platform\n- Expo/React Native, target Android dan iOS.\n- Sesi disimpan di SecureStore/Keychain, bukan AsyncStorage biasa.\n- Tangani izin ditolak dan kondisi offline sebagai jalur normal.\n\nTujuan\nMenghubungkan layar unggah dengan layanan ekstraksi: unggah foto, panggil layanan, tampilkan kemajuan, dan simpan hasil ke tagihan. Pekerjaan dianggap selesai bila satu kali tekan hanya membuat satu tagihan dan kegagalan jaringan dapat dicoba ulang tanpa mengunggah ulang foto.\n\nRuang lingkup\n- Sentuh: layanan sisi aplikasi untuk unggah dan pemanggilan, status kemajuan, serta penanganan galat dan offline.\n- Jangan sentuh: tampilan rinci hasil bacaan dan editor item.\n\nLangkah\n1. Buat draf tagihan sebelum unggah, lalu simpan foto ke folder milik sesi.\n2. Tampilkan tiga keadaan: mengunggah, membaca struk, dan menyimpan hasil.\n3. Cegah tekan ganda dengan mengunci tombol selama proses berjalan.\n4. Panggil layanan ekstraksi; bila waktu habis, tawarkan coba lagi dengan foto yang sama.\n5. Bila offline, simpan pekerjaan ke antrean lokal dan beri tahu bahwa proses dilanjutkan saat online.\n6. Setelah jawaban diterima, simpan item dan biaya ke tagihan dalam satu langkah agar tidak ada data setengah jadi.\n7. Tangani kegagalan unggah dan kegagalan simpan secara terpisah dengan pesan yang jelas.\n\nBatasan\n- Tanpa dependency baru kecuali yang sudah tersedia di fondasi.\n- Tanpa mengubah bentuk data yang dipakai fitur lain.\n- Tanpa menulis kunci rahasia atau isi berkas lingkungan.\n\nKriteria penerimaan\n- [ ] Satu tekan hanya membuat satu tagihan\n- [ ] Kemajuan terlihat pada setiap tahap\n- [ ] Waktu habis menawarkan coba lagi tanpa memilih foto ulang\n- [ ] Offline menyimpan antrean dan memberi tahu pengguna\n- [ ] Hasil tersimpan lengkap atau tidak sama sekali\n\nVerifikasi\n- npx tsc --noEmit\n- npm test\n- npx expo-doctor\n\n- Coba manual: aktifkan mode pesawat setelah memilih foto, kembali online, lalu pastikan proses berlanjut sekali saja.",
+      "verification": [
+        "npx tsc --noEmit",
+        "npm test",
+        "npx expo-doctor"
+      ],
+      "status": "todo",
+      "dependsOn": [
+        "T-02",
+        "T-03"
+      ]
+    },
+    {
+      "id": "T-05",
+      "featureId": "F-02",
+      "title": "Tampilkan hasil ekstraksi struk",
+      "description": "Hasil bacaan tampil sebagai item dan biaya, dengan penanda angka meragukan serta peringatan selisih total.",
+      "prompt": "Konteks proyek\n- Fitur: Ekstraksi Struk AI\n- Stack: Expo (React Native + TypeScript), Supabase (auth anonim, PostgreSQL, penyimpanan foto), dan layanan server DeepSeek (jangan ganti).\n- Fondasi sudah ada: proyek Expo, sesi anonim, tabel dengan aturan akses baris, penyimpanan foto, komponen tampilan, dan konfigurasi pengujian. JANGAN membuat ulang fondasi, autentikasi, database, UI kit, atau template.\n\nKonteks platform\n- Expo/React Native, target Android dan iOS.\n- Sesi disimpan di SecureStore/Keychain, bukan AsyncStorage biasa.\n- Tangani izin ditolak dan kondisi offline sebagai jalur normal.\n\nTujuan\nMenampilkan hasil ekstraksi sebagai daftar item dan ringkasan biaya yang mudah diperiksa, termasuk penanda angka meragukan dan peringatan bila jumlah tidak cocok. Pekerjaan dianggap selesai bila hasil tetap tampil setelah aplikasi ditutup dan dibuka lagi.\n\nRuang lingkup\n- Sentuh: layar hasil bacaan, daftar item, ringkasan biaya, keadaan kosong, memuat, dan gagal.\n- Jangan sentuh: editor item dan pemanggilan layanan ekstraksi.\n\nLangkah\n1. Petakan jawaban layanan ke tampilan item dan biaya; jangan menampilkan kolom yang tidak dikenal.\n2. Tandai item dengan penanda keraguan memakai ikon dan teks, bukan warna saja.\n3. Tampilkan keadaan memuat dengan kerangka baris, keadaan kosong, dan keadaan gagal dengan tombol coba lagi.\n4. Tampilkan peringatan bila jumlah item tidak sama dengan total struk, beserta selisihnya.\n5. Muat ulang hasil tersimpan saat layar dibuka kembali; jangan memanggil layanan lagi bila hasil sudah ada.\n6. Pastikan label pembaca layar menyebut nama item, jumlah, harga, dan penanda keraguan.\n\nBatasan\n- Tanpa dependency baru kecuali yang sudah tersedia di fondasi.\n- Tanpa mengubah bentuk data yang dipakai fitur lain.\n- Tanpa menulis kunci rahasia atau isi berkas lingkungan.\n\nKriteria penerimaan\n- [ ] Item dan biaya tampil lengkap\n- [ ] Angka meragukan ditandai ikon dan teks\n- [ ] Selisih total ditampilkan saat tidak cocok\n- [ ] Hasil tetap ada setelah aplikasi dibuka ulang\n- [ ] Pembaca layar membacakan item dengan benar\n\nVerifikasi\n- npx tsc --noEmit\n- npm test\n- npx expo-doctor\n\n- Coba manual: buka hasil, tutup aplikasi, buka lagi, lalu periksa satu item dengan pembaca layar.",
+      "verification": [
+        "npx tsc --noEmit",
+        "npm test",
+        "npx expo-doctor"
+      ],
+      "status": "todo",
+      "dependsOn": [
+        "T-04"
+      ]
+    },
+    {
+      "id": "T-06",
+      "featureId": "F-03",
+      "title": "Edit item hasil ekstraksi",
+      "description": "Pengguna dapat mengubah nama, jumlah, dan harga item, serta menambah atau menghapus item yang salah.",
+      "prompt": "Konteks proyek\n- Fitur: Koreksi Hasil Struk\n- Stack: Expo (React Native + TypeScript), Supabase (auth anonim, PostgreSQL, penyimpanan foto), dan layanan server DeepSeek (jangan ganti).\n- Fondasi sudah ada: proyek Expo, sesi anonim, tabel dengan aturan akses baris, penyimpanan foto, komponen tampilan, dan konfigurasi pengujian. JANGAN membuat ulang fondasi, autentikasi, database, UI kit, atau template.\n\nKonteks platform\n- Expo/React Native, target Android dan iOS.\n- Sesi disimpan di SecureStore/Keychain, bukan AsyncStorage biasa.\n- Tangani izin ditolak dan kondisi offline sebagai jalur normal.\n\nTujuan\nMenyediakan editor item agar pengguna dapat mengubah nama, jumlah, dan harga, serta menambah atau menghapus item. Pekerjaan dianggap selesai bila setiap perubahan langsung memperbarui nilai baris dan tersimpan, termasuk saat offline.\n\nRuang lingkup\n- Sentuh: daftar item yang dapat diedit, validasi masukan, dan penyimpanan perubahan.\n- Jangan sentuh: kolom diskon, biaya layanan, pajak, dan total.\n\nLangkah\n1. Tampilkan setiap item sebagai baris dengan nama, jumlah, harga satuan, dan nilai baris.\n2. Gunakan papan angka untuk harga dan pengatur jumlah dengan batas satu sampai sembilan puluh sembilan.\n3. Tolak harga negatif, jumlah nol, dan nama kosong dengan pesan di dekat kolom.\n4. Hitung nilai baris setiap perubahan dan perbarui ringkasan sementara.\n5. Sediakan tambah item dan hapus item dengan pembatalan singkat.\n6. Simpan perubahan ke tagihan; bila offline, masukkan ke antrean dan tandai belum tersinkron.\n7. Jaga kolom tetap terlihat saat papan angka muncul di layar kecil.\n\nBatasan\n- Tanpa dependency baru kecuali yang sudah tersedia di fondasi.\n- Tanpa mengubah bentuk data yang dipakai fitur lain.\n- Tanpa menulis kunci rahasia atau isi berkas lingkungan.\n\nKriteria penerimaan\n- [ ] Nama, jumlah, dan harga dapat diubah\n- [ ] Nilai baris berubah mengikuti harga dan jumlah\n- [ ] Masukan tidak valid ditolak dengan pesan jelas\n- [ ] Item dapat ditambah dan dihapus\n- [ ] Perubahan offline tersimpan di antrean\n\nVerifikasi\n- npx tsc --noEmit\n- npm test\n- npx expo-doctor\n\n- Coba manual: ubah satu harga, tambah satu item, hapus satu item, lalu buka kembali tagihan.",
+      "verification": [
+        "npx tsc --noEmit",
+        "npm test",
+        "npx expo-doctor"
+      ],
+      "status": "todo",
+      "dependsOn": [
+        "T-05"
+      ]
+    },
+    {
+      "id": "T-07",
+      "featureId": "F-03",
+      "title": "Koreksi biaya tambahan dan total",
+      "description": "Diskon, biaya layanan, pajak, dan total dapat dikoreksi dengan peringatan bila tidak cocok dengan item.",
+      "prompt": "Konteks proyek\n- Fitur: Koreksi Hasil Struk\n- Stack: Expo (React Native + TypeScript), Supabase (auth anonim, PostgreSQL, penyimpanan foto), dan layanan server DeepSeek (jangan ganti).\n- Fondasi sudah ada: proyek Expo, sesi anonim, tabel dengan aturan akses baris, penyimpanan foto, komponen tampilan, dan konfigurasi pengujian. JANGAN membuat ulang fondasi, autentikasi, database, UI kit, atau template.\n\nKonteks platform\n- Expo/React Native, target Android dan iOS.\n- Sesi disimpan di SecureStore/Keychain, bukan AsyncStorage biasa.\n- Tangani izin ditolak dan kondisi offline sebagai jalur normal.\n\nTujuan\nMelengkapi koreksi pada diskon, biaya layanan, pajak, dan total, serta menyediakan jalan memproses ulang foto. Pekerjaan dianggap selesai bila peringatan ketidakcocokan muncul tepat dan total akhir dapat ditetapkan pengguna.\n\nRuang lingkup\n- Sentuh: kolom biaya tambahan, peringatan ketidakcocokan total, dan aksi proses ulang foto.\n- Jangan sentuh: editor nama dan jumlah item.\n\nLangkah\n1. Tampilkan kolom diskon, biaya layanan, pajak, dan total dengan papan angka.\n2. Hitung total usulan dari item dikurangi diskon ditambah biaya layanan dan pajak.\n3. Bila total yang diisi berbeda dari usulan, tampilkan selisih dan minta konfirmasi sebelum menyimpan.\n4. Izinkan pengguna memakai total usulan dengan satu ketukan.\n5. Sediakan aksi proses ulang foto yang sama dan unggah foto lain; pertahankan item lama sampai hasil baru disetujui.\n6. Simpan perubahan dan tangani keadaan offline dengan antrean yang sama seperti editor item.\n\nBatasan\n- Tanpa dependency baru kecuali yang sudah tersedia di fondasi.\n- Tanpa mengubah bentuk data yang dipakai fitur lain.\n- Tanpa menulis kunci rahasia atau isi berkas lingkungan.\n\nKriteria penerimaan\n- [ ] Diskon, biaya layanan, pajak, dan total dapat diubah\n- [ ] Total usulan dihitung benar\n- [ ] Selisih total meminta konfirmasi\n- [ ] Proses ulang tidak menghapus data lama sebelum disetujui\n- [ ] Perubahan tersimpan saat offline\n\nVerifikasi\n- npx tsc --noEmit\n- npm test\n- npx expo-doctor\n\n- Coba manual: ubah total menjadi lebih kecil, konfirmasi selisih, lalu proses ulang foto dan bandingkan hasilnya.",
+      "verification": [
+        "npx tsc --noEmit",
+        "npm test",
+        "npx expo-doctor"
+      ],
+      "status": "todo",
+      "dependsOn": [
+        "T-06"
+      ]
+    },
+    {
+      "id": "T-08",
+      "featureId": "F-04",
+      "title": "Tambah dan ubah daftar peserta",
+      "description": "Peserta dapat ditambahkan satu per satu atau sekaligus, diubah namanya, dan dicegah dari duplikasi.",
+      "prompt": "Konteks proyek\n- Fitur: Kelola Peserta\n- Stack: Expo (React Native + TypeScript), Supabase (auth anonim, PostgreSQL, penyimpanan foto), dan layanan server DeepSeek (jangan ganti).\n- Fondasi sudah ada: proyek Expo, sesi anonim, tabel dengan aturan akses baris, penyimpanan foto, komponen tampilan, dan konfigurasi pengujian. JANGAN membuat ulang fondasi, autentikasi, database, UI kit, atau template.\n\nKonteks platform\n- Expo/React Native, target Android dan iOS.\n- Sesi disimpan di SecureStore/Keychain, bukan AsyncStorage biasa.\n- Tangani izin ditolak dan kondisi offline sebagai jalur normal.\n\nTujuan\nMenyediakan pengelolaan daftar peserta tanpa akun, termasuk menambah beberapa nama sekaligus, mengubah nama, dan mencegah duplikasi. Pekerjaan dianggap selesai bila daftar tersimpan bersama tagihan dan tetap dapat diubah saat offline.\n\nRuang lingkup\n- Sentuh: daftar peserta, formulir tambah massal, pengubahan nama, dan validasi duplikasi.\n- Jangan sentuh: penugasan item dan perhitungan pembagian.\n\nLangkah\n1. Tampilkan daftar peserta dengan urutan yang dapat diubah bila memungkinkan.\n2. Sediakan kolom tambah satu nama dan kolom tempel beberapa nama yang dipisahkan koma atau baris baru.\n3. Rapikan spasi, batasi panjang nama, dan tolak nama kosong atau ganda tanpa membedakan huruf besar kecil.\n4. Batasi jumlah peserta maksimal dua puluh dan beri pesan saat batas tercapai.\n5. Izinkan mengubah nama di tempat; perbarui penugasan yang sudah ada tanpa kehilangan data.\n6. Tampilkan petunjuk bahwa minimal dua peserta diperlukan sebelum pembagian.\n7. Simpan perubahan dan masukkan ke antrean saat offline.\n\nBatasan\n- Tanpa dependency baru kecuali yang sudah tersedia di fondasi.\n- Tanpa mengubah bentuk data yang dipakai fitur lain.\n- Tanpa menulis kunci rahasia atau isi berkas lingkungan.\n\nKriteria penerimaan\n- [ ] Peserta dapat ditambah satu per satu dan beberapa sekaligus\n- [ ] Nama ganda ditolak dengan pesan jelas\n- [ ] Nama dapat diubah tanpa menghilangkan penugasan\n- [ ] Batas dua puluh peserta diterapkan\n- [ ] Perubahan offline tersimpan di antrean\n\nVerifikasi\n- npx tsc --noEmit\n- npm test\n- npx expo-doctor\n\n- Coba manual: tambah lima nama sekaligus, ubah satu nama, lalu coba tambahkan nama yang sama.",
+      "verification": [
+        "npx tsc --noEmit",
+        "npm test",
+        "npx expo-doctor"
+      ],
+      "status": "todo",
+      "dependsOn": []
+    },
+    {
+      "id": "T-09",
+      "featureId": "F-04",
+      "title": "Hapus peserta dan jaga penugasan",
+      "description": "Menghapus peserta meminta konfirmasi dan membersihkan penugasan agar tidak ada item yatim.",
+      "prompt": "Konteks proyek\n- Fitur: Kelola Peserta\n- Stack: Expo (React Native + TypeScript), Supabase (auth anonim, PostgreSQL, penyimpanan foto), dan layanan server DeepSeek (jangan ganti).\n- Fondasi sudah ada: proyek Expo, sesi anonim, tabel dengan aturan akses baris, penyimpanan foto, komponen tampilan, dan konfigurasi pengujian. JANGAN membuat ulang fondasi, autentikasi, database, UI kit, atau template.\n\nKonteks platform\n- Expo/React Native, target Android dan iOS.\n- Sesi disimpan di SecureStore/Keychain, bukan AsyncStorage biasa.\n- Tangani izin ditolak dan kondisi offline sebagai jalur normal.\n\nTujuan\nMenghapus peserta dengan aman: tampilkan jumlah item yang terpengaruh, bersihkan penugasan, dan jaga minimal dua peserta. Pekerjaan dianggap selesai bila tidak ada item yang menunjuk peserta terhapus.\n\nRuang lingkup\n- Sentuh: aksi hapus peserta, konfirmasi, pembersihan penugasan, dan keadaan kosong.\n- Jangan sentuh: penambahan peserta dan perhitungan total.\n\nLangkah\n1. Sebelum menghapus, hitung item yang ditugaskan ke peserta tersebut.\n2. Tampilkan konfirmasi berisi nama peserta dan jumlah item yang akan dilepas.\n3. Setelah dikonfirmasi, hapus penugasan peserta itu dan biarkan item kembali tanpa peserta.\n4. Tolak penghapusan bila jumlah peserta akan kurang dari dua, dengan penjelasan.\n5. Perbarui total sementara dan penanda item belum ditugaskan.\n6. Sediakan pembatalan selama proses belum tersimpan, lalu sinkronkan perubahan saat online.\n\nBatasan\n- Tanpa dependency baru kecuali yang sudah tersedia di fondasi.\n- Tanpa mengubah bentuk data yang dipakai fitur lain.\n- Tanpa menulis kunci rahasia atau isi berkas lingkungan.\n\nKriteria penerimaan\n- [ ] Konfirmasi menyebut jumlah item yang terpengaruh\n- [ ] Penugasan peserta terhapus ikut dibersihkan\n- [ ] Item kembali ditandai belum ditugaskan\n- [ ] Penghapusan ditolak bila peserta tersisa kurang dari dua\n- [ ] Perubahan tersinkron setelah online\n\nVerifikasi\n- npx tsc --noEmit\n- npm test\n- npx expo-doctor\n\n- Coba manual: tugaskan dua item ke satu peserta, hapus peserta itu, lalu periksa kedua item kembali tanpa peserta.",
+      "verification": [
+        "npx tsc --noEmit",
+        "npm test",
+        "npx expo-doctor"
+      ],
+      "status": "todo",
+      "dependsOn": [
+        "T-08"
+      ]
+    },
+    {
+      "id": "T-10",
+      "featureId": "F-05",
+      "title": "Tugaskan item ke peserta",
+      "description": "Ketukan pada item membuka pilihan peserta; satu item dapat ditugaskan ke satu atau beberapa orang.",
+      "prompt": "Konteks proyek\n- Fitur: Penugasan Item\n- Stack: Expo (React Native + TypeScript), Supabase (auth anonim, PostgreSQL, penyimpanan foto), dan layanan server DeepSeek (jangan ganti).\n- Fondasi sudah ada: proyek Expo, sesi anonim, tabel dengan aturan akses baris, penyimpanan foto, komponen tampilan, dan konfigurasi pengujian. JANGAN membuat ulang fondasi, autentikasi, database, UI kit, atau template.\n\nKonteks platform\n- Expo/React Native, target Android dan iOS.\n- Sesi disimpan di SecureStore/Keychain, bukan AsyncStorage biasa.\n- Tangani izin ditolak dan kondisi offline sebagai jalur normal.\n\nTujuan\nMenghubungkan item dengan peserta: ketuk item, pilih satu atau beberapa nama, dan bagi rata bila lebih dari satu. Pekerjaan dianggap selesai bila pilihan tersimpan, total sementara berubah, dan keadaan tanpa jaringan tidak menghilangkan pilihan.\n\nRuang lingkup\n- Sentuh: lembar pilihan peserta per item, penugasan banyak orang, dan pembagian rata.\n- Jangan sentuh: mesin hitung pajak dan tampilan rekap akhir.\n\nLangkah\n1. Ketuk baris item untuk membuka lembar pilihan berisi daftar peserta dengan kotak centang.\n2. Izinkan memilih satu atau beberapa peserta; tampilkan pembagian rata secara langsung.\n3. Sediakan aksi cepat memilih semua peserta untuk item yang dibagi bersama.\n4. Simpan penugasan per item dan per peserta tanpa menggandakan baris.\n5. Perbarui penanda item belum ditugaskan dan total sementara setiap perubahan.\n6. Bila offline, simpan perubahan di antrean dan tampilkan tanda belum tersinkron.\n7. Pastikan lembar pilihan dapat ditutup dengan tombol kembali dan tetap terbaca oleh pembaca layar.\n\nBatasan\n- Tanpa dependency baru kecuali yang sudah tersedia di fondasi.\n- Tanpa mengubah bentuk data yang dipakai fitur lain.\n- Tanpa menulis kunci rahasia atau isi berkas lingkungan.\n\nKriteria penerimaan\n- [ ] Ketukan item membuka pilihan peserta\n- [ ] Satu item dapat ditugaskan ke satu atau beberapa peserta\n- [ ] Pembagian rata terlihat sebelum disimpan\n- [ ] Pilihan tersimpan dan total sementara berubah\n- [ ] Perubahan offline tidak hilang\n\nVerifikasi\n- npx tsc --noEmit\n- npm test\n- npx expo-doctor\n\n- Coba manual: tugaskan satu item ke dua peserta, tutup lembar, lalu buka lagi untuk memeriksa pilihan.",
+      "verification": [
+        "npx tsc --noEmit",
+        "npm test",
+        "npx expo-doctor"
+      ],
+      "status": "todo",
+      "dependsOn": [
+        "T-07",
+        "T-09"
+      ]
+    },
+    {
+      "id": "T-11",
+      "featureId": "F-05",
+      "title": "Lengkapi item yang belum ditugaskan",
+      "description": "Item tanpa peserta ditandai, dapat disaring, dan menghalangi pembagian sampai lengkap.",
+      "prompt": "Konteks proyek\n- Fitur: Penugasan Item\n- Stack: Expo (React Native + TypeScript), Supabase (auth anonim, PostgreSQL, penyimpanan foto), dan layanan server DeepSeek (jangan ganti).\n- Fondasi sudah ada: proyek Expo, sesi anonim, tabel dengan aturan akses baris, penyimpanan foto, komponen tampilan, dan konfigurasi pengujian. JANGAN membuat ulang fondasi, autentikasi, database, UI kit, atau template.\n\nKonteks platform\n- Expo/React Native, target Android dan iOS.\n- Sesi disimpan di SecureStore/Keychain, bukan AsyncStorage biasa.\n- Tangani izin ditolak dan kondisi offline sebagai jalur normal.\n\nTujuan\nMembantu pengguna menuntaskan item yang belum ditugaskan lewat penanda, saringan, dan penghalang pembagian. Pekerjaan dianggap selesai bila tombol hitung tidak aktif selama masih ada item tanpa peserta.\n\nRuang lingkup\n- Sentuh: penanda item belum ditugaskan, saringan daftar, dan penghalang pada tombol hitung.\n- Jangan sentuh: lembar pemilihan peserta dan mesin hitung.\n\nLangkah\n1. Tampilkan jumlah item belum ditugaskan di atas daftar.\n2. Tandai baris terkait dengan ikon dan teks, bukan warna saja.\n3. Sediakan saringan untuk hanya menampilkan item belum ditugaskan.\n4. Nonaktifkan tombol hitung selama masih ada item tanpa peserta, dengan alasan yang terlihat.\n5. Sediakan aksi lompat ke item belum ditugaskan berikutnya.\n6. Perbarui jumlah dan status tombol setelah setiap penugasan, termasuk saat offline.\n\nBatasan\n- Tanpa dependency baru kecuali yang sudah tersedia di fondasi.\n- Tanpa mengubah bentuk data yang dipakai fitur lain.\n- Tanpa menulis kunci rahasia atau isi berkas lingkungan.\n\nKriteria penerimaan\n- [ ] Jumlah item belum ditugaskan terlihat\n- [ ] Penanda memakai ikon dan teks\n- [ ] Saringan hanya menampilkan item belum ditugaskan\n- [ ] Tombol hitung nonaktif dengan alasan jelas\n- [ ] Status berubah setelah item ditugaskan\n\nVerifikasi\n- npx tsc --noEmit\n- npm test\n- npx expo-doctor\n\n- Coba manual: biarkan satu item tanpa peserta, coba tekan hitung, lalu tugaskan dan coba lagi.",
+      "verification": [
+        "npx tsc --noEmit",
+        "npm test",
+        "npx expo-doctor"
+      ],
+      "status": "todo",
+      "dependsOn": [
+        "T-10"
+      ]
+    },
+    {
+      "id": "T-12",
+      "featureId": "F-06",
+      "title": "Hitung pembagian proporsional",
+      "description": "Mesin hitung membagi diskon, biaya layanan, dan pajak proporsional terhadap nilai pesanan.",
+      "prompt": "Konteks proyek\n- Fitur: Hitung Pembagian\n- Stack: Expo (React Native + TypeScript), Supabase (auth anonim, PostgreSQL, penyimpanan foto), dan layanan server DeepSeek (jangan ganti).\n- Fondasi sudah ada: proyek Expo, sesi anonim, tabel dengan aturan akses baris, penyimpanan foto, komponen tampilan, dan konfigurasi pengujian. JANGAN membuat ulang fondasi, autentikasi, database, UI kit, atau template.\n\nKonteks platform\n- Expo/React Native, target Android dan iOS.\n- Sesi disimpan di SecureStore/Keychain, bukan AsyncStorage biasa.\n- Tangani izin ditolak dan kondisi offline sebagai jalur normal.\n\nTujuan\nMembangun mesin hitung yang membagi nilai dasar, diskon, biaya layanan, dan pajak secara proporsional serta menjamin jumlah seluruh bagian sama dengan total tagihan. Pekerjaan dianggap selesai bila perhitungan terbukti lewat pengujian satuan, termasuk peserta tanpa pesanan.\n\nRuang lingkup\n- Sentuh: fungsi hitung murni dan pengujian satuannya.\n- Jangan sentuh: tampilan layar, penyimpanan, dan teks rekap.\n\nLangkah\n1. Hitung nilai dasar tiap peserta dari item yang ditugaskan, dibagi rata bila item dimiliki beberapa peserta.\n2. Bagi diskon, biaya layanan, dan pajak sesuai porsi nilai dasar masing-masing.\n3. Gunakan bilangan bulat rupiah dan bagi sisa pembulatan ke peserta dengan nilai dasar terbesar agar jumlah tetap sama.\n4. Tangani peserta tanpa item, tagihan tanpa biaya tambahan, dan diskon yang menghabiskan seluruh nilai dasar.\n5. Kembalikan rincian per peserta: dasar, diskon, layanan, pajak, dan total.\n6. Tulis pengujian untuk pembagian rata, sisa satu rupiah, dan total nol.\n\nBatasan\n- Tanpa dependency baru kecuali yang sudah tersedia di fondasi.\n- Tanpa mengubah bentuk data yang dipakai fitur lain.\n- Tanpa menulis kunci rahasia atau isi berkas lingkungan.\n\nKriteria penerimaan\n- [ ] Jumlah total semua peserta sama dengan total tagihan\n- [ ] Diskon dan biaya terbagi sesuai porsi pesanan\n- [ ] Peserta tanpa item mendapat nilai nol\n- [ ] Sisa pembulatan dibagikan tanpa mengubah total\n- [ ] Pengujian satuan mencakup kasus batas\n\nVerifikasi\n- npx tsc --noEmit\n- npm test\n- npx expo-doctor\n\n- Coba manual: buat tagihan contoh dengan tiga peserta dan satu item bersama, lalu periksa jumlah rincian sama dengan total.",
+      "verification": [
+        "npx tsc --noEmit",
+        "npm test",
+        "npx expo-doctor"
+      ],
+      "status": "todo",
+      "dependsOn": [
+        "T-11"
+      ]
+    },
+    {
+      "id": "T-13",
+      "featureId": "F-06",
+      "title": "Tampilkan total per peserta",
+      "description": "Layar ringkasan menampilkan total tiap peserta, rincian asal angka, dan peringatan item belum ditugaskan.",
+      "prompt": "Konteks proyek\n- Fitur: Hitung Pembagian\n- Stack: Expo (React Native + TypeScript), Supabase (auth anonim, PostgreSQL, penyimpanan foto), dan layanan server DeepSeek (jangan ganti).\n- Fondasi sudah ada: proyek Expo, sesi anonim, tabel dengan aturan akses baris, penyimpanan foto, komponen tampilan, dan konfigurasi pengujian. JANGAN membuat ulang fondasi, autentikasi, database, UI kit, atau template.\n\nKonteks platform\n- Expo/React Native, target Android dan iOS.\n- Sesi disimpan di SecureStore/Keychain, bukan AsyncStorage biasa.\n- Tangani izin ditolak dan kondisi offline sebagai jalur normal.\n\nTujuan\nMenampilkan total tiap peserta beserta rincian asal angka dan peringatan bila masih ada item tanpa peserta. Pekerjaan dianggap selesai bila rincian dapat dibuka dan setiap barisnya menjumlah ke total peserta.\n\nRuang lingkup\n- Sentuh: layar ringkasan pembagian, rincian per peserta, dan pemeriksaan total.\n- Jangan sentuh: pilihan pembulatan dan penyusunan teks rekap.\n\nLangkah\n1. Tampilkan daftar peserta dengan total masing-masing, diurutkan sesuai daftar peserta.\n2. Sediakan rincian yang dapat dibuka berisi dasar, diskon, layanan, dan pajak.\n3. Tampilkan total keseluruhan dan bandingkan dengan total tagihan.\n4. Tampilkan peringatan bila ada item tanpa peserta dan arahkan ke penyelesaian.\n5. Tangani keadaan kosong saat belum ada peserta atau item.\n6. Format rupiah dengan pemisah ribuan Indonesia dan pastikan label pembaca layar menyebut nama peserta.\n\nBatasan\n- Tanpa dependency baru kecuali yang sudah tersedia di fondasi.\n- Tanpa mengubah bentuk data yang dipakai fitur lain.\n- Tanpa menulis kunci rahasia atau isi berkas lingkungan.\n\nKriteria penerimaan\n- [ ] Total tiap peserta tampil\n- [ ] Rincian menjumlah ke total peserta\n- [ ] Total keseluruhan sama dengan total tagihan\n- [ ] Peringatan item tanpa peserta muncul\n- [ ] Pembaca layar menyebut nama dan total\n\nVerifikasi\n- npx tsc --noEmit\n- npm test\n- npx expo-doctor\n\n- Coba manual: buka rincian dua peserta, jumlahkan manual, lalu bandingkan dengan total yang tampil.",
+      "verification": [
+        "npx tsc --noEmit",
+        "npm test",
+        "npx expo-doctor"
+      ],
+      "status": "todo",
+      "dependsOn": [
+        "T-12"
+      ]
+    },
+    {
+      "id": "T-14",
+      "featureId": "F-06",
+      "title": "Tambahkan pilihan nominal bulat",
+      "description": "Mode nominal bulat membulatkan total tiap peserta ke atas ke kelipatan lima ratus rupiah.",
+      "prompt": "Konteks proyek\n- Fitur: Hitung Pembagian\n- Stack: Expo (React Native + TypeScript), Supabase (auth anonim, PostgreSQL, penyimpanan foto), dan layanan server DeepSeek (jangan ganti).\n- Fondasi sudah ada: proyek Expo, sesi anonim, tabel dengan aturan akses baris, penyimpanan foto, komponen tampilan, dan konfigurasi pengujian. JANGAN membuat ulang fondasi, autentikasi, database, UI kit, atau template.\n\nKonteks platform\n- Expo/React Native, target Android dan iOS.\n- Sesi disimpan di SecureStore/Keychain, bukan AsyncStorage biasa.\n- Tangani izin ditolak dan kondisi offline sebagai jalur normal.\n\nTujuan\nMenambahkan pilihan nominal apa adanya atau bulat ke atas ke kelipatan lima ratus rupiah per peserta, dengan selisih yang ditampilkan terpisah dan tersimpan pada tagihan. Pekerjaan dianggap selesai bila pilihan tetap berlaku setelah tagihan dibuka kembali.\n\nRuang lingkup\n- Sentuh: tombol pilihan mode nominal, fungsi pembulatan, dan penyimpanan mode pada tagihan.\n- Jangan sentuh: teks rekap dan pengiriman ke aplikasi lain.\n\nLangkah\n1. Tampilkan pilihan dua mode: apa adanya dan bulat.\n2. Bulatkan total tiap peserta ke atas ke kelipatan lima ratus rupiah; jangan membulatkan harga item.\n3. Hitung selisih sebagai jumlah total bulat dikurangi total tagihan dan tampilkan sebagai baris tersendiri.\n4. Simpan mode pada tagihan dan terapkan lagi saat tagihan dibuka.\n5. Pastikan rincian peserta ikut menyesuaikan tanpa mengubah nilai dasar.\n6. Tambahkan pengujian untuk angka tepat kelipatan, angka di bawah kelipatan, dan tagihan tanpa biaya tambahan.\n\nBatasan\n- Tanpa dependency baru kecuali yang sudah tersedia di fondasi.\n- Tanpa mengubah bentuk data yang dipakai fitur lain.\n- Tanpa menulis kunci rahasia atau isi berkas lingkungan.\n\nKriteria penerimaan\n- [ ] Dua mode nominal tersedia\n- [ ] Pembulatan selalu ke atas ke kelipatan lima ratus\n- [ ] Selisih pembulatan tampil terpisah\n- [ ] Mode tersimpan setelah tagihan dibuka ulang\n- [ ] Pengujian satuan mencakup kasus batas\n\nVerifikasi\n- npx tsc --noEmit\n- npm test\n- npx expo-doctor\n\n- Coba manual: ubah total peserta menjadi angka seperti 12.300, pilih mode bulat, lalu periksa hasil dan selisihnya.",
+      "verification": [
+        "npx tsc --noEmit",
+        "npm test",
+        "npx expo-doctor"
+      ],
+      "status": "todo",
+      "dependsOn": [
+        "T-13"
+      ]
+    },
+    {
+      "id": "T-15",
+      "featureId": "F-07",
+      "title": "Susun teks rekap pembagian",
+      "description": "Teks rekap memuat tempat, tanggal, total, mode pembulatan, dan bagian tiap orang.",
+      "prompt": "Konteks proyek\n- Fitur: Rekap Siap Bagikan\n- Stack: Expo (React Native + TypeScript), Supabase (auth anonim, PostgreSQL, penyimpanan foto), dan layanan server DeepSeek (jangan ganti).\n- Fondasi sudah ada: proyek Expo, sesi anonim, tabel dengan aturan akses baris, penyimpanan foto, komponen tampilan, dan konfigurasi pengujian. JANGAN membuat ulang fondasi, autentikasi, database, UI kit, atau template.\n\nKonteks platform\n- Expo/React Native, target Android dan iOS.\n- Sesi disimpan di SecureStore/Keychain, bukan AsyncStorage biasa.\n- Tangani izin ditolak dan kondisi offline sebagai jalur normal.\n\nTujuan\nMenyusun teks rekap berisi nama tempat, tanggal, total, mode pembulatan, dan bagian tiap orang dengan format rupiah Indonesia. Pekerjaan dianggap selesai bila teks dapat dipratinjau dan isinya sama dengan angka di layar.\n\nRuang lingkup\n- Sentuh: penyusun teks rekap dan pratinjau teks.\n- Jangan sentuh: papan klip, lembar berbagi, dan penyimpanan tagihan.\n\nLangkah\n1. Buat fungsi penyusun teks yang menerima data tagihan dan hasil pembagian.\n2. Tampilkan nama tempat, tanggal dalam format Indonesia, total tagihan, dan mode pembulatan.\n3. Tulis satu baris per peserta dengan nama dan nominal, memakai pemisah ribuan Indonesia.\n4. Tambahkan baris selisih pembulatan bila mode bulat aktif.\n5. Tangani nama panjang dan tagihan tanpa nama tempat tanpa memotong teks secara aneh.\n6. Tampilkan pratinjau yang dapat digulir dan pastikan teks tetap terbaca saat ukuran huruf diperbesar.\n7. Tambahkan pengujian untuk isi teks, format tanggal, dan mode pembulatan.\n\nBatasan\n- Tanpa dependency baru kecuali yang sudah tersedia di fondasi.\n- Tanpa mengubah bentuk data yang dipakai fitur lain.\n- Tanpa menulis kunci rahasia atau isi berkas lingkungan.\n\nKriteria penerimaan\n- [ ] Teks memuat tempat, tanggal, total, dan semua peserta\n- [ ] Format rupiah dan tanggal Indonesia benar\n- [ ] Mode pembulatan disebut\n- [ ] Selisih pembulatan muncul saat mode bulat\n- [ ] Pratinjau terbaca saat huruf diperbesar\n\nVerifikasi\n- npx tsc --noEmit\n- npm test\n- npx expo-doctor\n\n- Coba manual: susun rekap tiga peserta, periksa teks, lalu bandingkan dengan angka di layar ringkasan.",
+      "verification": [
+        "npx tsc --noEmit",
+        "npm test",
+        "npx expo-doctor"
+      ],
+      "status": "todo",
+      "dependsOn": [
+        "T-14"
+      ]
+    },
+    {
+      "id": "T-16",
+      "featureId": "F-07",
+      "title": "Salin dan bagikan rekap ke WhatsApp",
+      "description": "Tombol salin dan bagikan memakai papan klip serta lembar berbagi bawaan perangkat.",
+      "prompt": "Konteks proyek\n- Fitur: Rekap Siap Bagikan\n- Stack: Expo (React Native + TypeScript), Supabase (auth anonim, PostgreSQL, penyimpanan foto), dan layanan server DeepSeek (jangan ganti).\n- Fondasi sudah ada: proyek Expo, sesi anonim, tabel dengan aturan akses baris, penyimpanan foto, komponen tampilan, dan konfigurasi pengujian. JANGAN membuat ulang fondasi, autentikasi, database, UI kit, atau template.\n\nKonteks platform\n- Expo/React Native, target Android dan iOS.\n- Sesi disimpan di SecureStore/Keychain, bukan AsyncStorage biasa.\n- Tangani izin ditolak dan kondisi offline sebagai jalur normal.\n\nTujuan\nMenyediakan tombol salin dan bagikan untuk teks rekap, memakai papan klip dan lembar berbagi bawaan perangkat. Pekerjaan dianggap selesai bila teks tersalin, lembar berbagi terbuka, dan kegagalan berbagi tetap menyisakan jalan salin manual.\n\nRuang lingkup\n- Sentuh: tombol salin, tombol bagikan, dan pesan hasil.\n- Jangan sentuh: isi teks rekap dan perhitungan pembagian.\n\nLangkah\n1. Hubungkan tombol salin ke papan klip perangkat dan tampilkan konfirmasi singkat.\n2. Buka lembar berbagi bawaan agar pengguna dapat memilih WhatsApp atau aplikasi lain.\n3. Tangani pembatalan lembar berbagi tanpa pesan galat.\n4. Bila berbagi gagal, tampilkan pesan dan tawarkan salin manual.\n5. Pastikan kedua aksi bekerja tanpa jaringan karena hanya memakai isi perangkat.\n6. Tambahkan pengujian dengan tiruan papan klip dan lembar berbagi.\n\nBatasan\n- Tanpa dependency baru kecuali yang sudah tersedia di fondasi.\n- Tanpa mengubah bentuk data yang dipakai fitur lain.\n- Tanpa menulis kunci rahasia atau isi berkas lingkungan.\n\nKriteria penerimaan\n- [ ] Teks tersalin ke papan klip\n- [ ] Lembar berbagi terbuka dari tombol bagikan\n- [ ] Pembatalan tidak menampilkan galat\n- [ ] Kegagalan berbagi menawarkan salin manual\n- [ ] Kedua aksi bekerja saat offline\n\nVerifikasi\n- npx tsc --noEmit\n- npm test\n- npx expo-doctor\n\n- Coba manual: salin teks lalu tempel di aplikasi catatan; buka lembar berbagi dan pilih WhatsApp.",
+      "verification": [
+        "npx tsc --noEmit",
+        "npm test",
+        "npx expo-doctor"
+      ],
+      "status": "todo",
+      "dependsOn": [
+        "T-15"
+      ]
+    },
+    {
+      "id": "T-17",
+      "featureId": "F-08",
+      "title": "Tampilkan dan buka riwayat tagihan",
+      "description": "Daftar tagihan terbaru dimuat dari server dengan salinan lokal, lalu dapat dibuka untuk melihat rincian.",
+      "prompt": "Konteks proyek\n- Fitur: Riwayat Tagihan\n- Stack: Expo (React Native + TypeScript), Supabase (auth anonim, PostgreSQL, penyimpanan foto), dan layanan server DeepSeek (jangan ganti).\n- Fondasi sudah ada: proyek Expo, sesi anonim, tabel dengan aturan akses baris, penyimpanan foto, komponen tampilan, dan konfigurasi pengujian. JANGAN membuat ulang fondasi, autentikasi, database, UI kit, atau template.\n\nKonteks platform\n- Expo/React Native, target Android dan iOS.\n- Sesi disimpan di SecureStore/Keychain, bukan AsyncStorage biasa.\n- Tangani izin ditolak dan kondisi offline sebagai jalur normal.\n\nTujuan\nMenampilkan riwayat tagihan dari server dengan salinan lokal untuk dibuka saat offline, lengkap dengan status draf, siap, atau belum tersinkron. Pekerjaan dianggap selesai bila pengguna hanya melihat tagihannya sendiri dan dapat membuka rincian.\n\nRuang lingkup\n- Sentuh: layar riwayat, pemuatan bertahap, salinan lokal, dan pembukaan rincian.\n- Jangan sentuh: penghapusan tagihan dan foto.\n\nLangkah\n1. Muat tagihan milik sesi dari server dengan urutan terbaru, dua puluh per halaman.\n2. Simpan salinan ringkas di perangkat agar daftar tetap terbuka saat offline.\n3. Tampilkan nama tempat, tanggal, total, dan status setiap tagihan.\n4. Buka rincian tagihan dari daftar tanpa memuat ulang seluruh data bila salinan lokal masih segar.\n5. Sediakan tarik untuk menyegarkan, keadaan kosong, memuat, dan gagal.\n6. Tandai tagihan yang belum tersinkron dan coba kirim ulang saat jaringan kembali.\n7. Pastikan aturan akses baris mencegah tagihan sesi lain muncul.\n\nBatasan\n- Tanpa dependency baru kecuali yang sudah tersedia di fondasi.\n- Tanpa mengubah bentuk data yang dipakai fitur lain.\n- Tanpa menulis kunci rahasia atau isi berkas lingkungan.\n\nKriteria penerimaan\n- [ ] Daftar menampilkan tagihan terbaru milik sesi\n- [ ] Rincian dapat dibuka dari daftar\n- [ ] Daftar tetap terbuka saat offline\n- [ ] Status tagihan terlihat jelas\n- [ ] Tagihan sesi lain tidak muncul\n\nVerifikasi\n- npx tsc --noEmit\n- npm test\n- npx expo-doctor\n\n- Coba manual: buat dua tagihan, buka riwayat, matikan jaringan, lalu buka kembali salah satu tagihan.",
+      "verification": [
+        "npx tsc --noEmit",
+        "npm test",
+        "npx expo-doctor"
+      ],
+      "status": "todo",
+      "dependsOn": [
+        "T-16"
+      ]
+    },
+    {
+      "id": "T-18",
+      "featureId": "F-08",
+      "title": "Hapus tagihan beserta foto struk",
+      "description": "Penghapusan tagihan meminta konfirmasi, membersihkan data terkait, dan menghapus foto struk.",
+      "prompt": "Konteks proyek\n- Fitur: Riwayat Tagihan\n- Stack: Expo (React Native + TypeScript), Supabase (auth anonim, PostgreSQL, penyimpanan foto), dan layanan server DeepSeek (jangan ganti).\n- Fondasi sudah ada: proyek Expo, sesi anonim, tabel dengan aturan akses baris, penyimpanan foto, komponen tampilan, dan konfigurasi pengujian. JANGAN membuat ulang fondasi, autentikasi, database, UI kit, atau template.\n\nKonteks platform\n- Expo/React Native, target Android dan iOS.\n- Sesi disimpan di SecureStore/Keychain, bukan AsyncStorage biasa.\n- Tangani izin ditolak dan kondisi offline sebagai jalur normal.\n\nTujuan\nMenghapus tagihan beserta item, peserta, penugasan, dan foto struk setelah konfirmasi. Pekerjaan dianggap selesai bila tidak ada data tersisa, tagihan lain tidak terpengaruh, dan kegagalan sebagian dapat dicoba ulang.\n\nRuang lingkup\n- Sentuh: aksi hapus tagihan, konfirmasi, pembersihan data terkait, dan penghapusan foto.\n- Jangan sentuh: pembuatan tagihan dan tampilan rincian.\n\nLangkah\n1. Tampilkan konfirmasi berisi nama dan total tagihan yang akan dihapus.\n2. Hapus item, peserta, dan penugasan terkait dalam satu urutan yang aman.\n3. Hapus foto struk dari folder penyimpanan pemilik setelah data tagihan terhapus.\n4. Bila penghapusan foto gagal, tandai sisa berkas dan sediakan percobaan ulang tanpa menggagalkan seluruh aksi.\n5. Hapus salinan lokal dan perbarui daftar riwayat segera.\n6. Saat offline, masukkan penghapusan ke antrean dan tampilkan status menunggu.\n7. Pastikan sesi lain tidak dapat menghapus tagihan yang bukan miliknya.\n\nBatasan\n- Tanpa dependency baru kecuali yang sudah tersedia di fondasi.\n- Tanpa mengubah bentuk data yang dipakai fitur lain.\n- Tanpa menulis kunci rahasia atau isi berkas lingkungan.\n\nKriteria penerimaan\n- [ ] Konfirmasi menyebut nama dan total tagihan\n- [ ] Item, peserta, dan penugasan ikut terhapus\n- [ ] Foto struk terhapus dari penyimpanan\n- [ ] Tagihan lain tidak terpengaruh\n- [ ] Penghapusan saat offline masuk antrean\n\nVerifikasi\n- npx tsc --noEmit\n- npm test\n- npx expo-doctor\n\n- Coba manual: hapus satu tagihan, periksa daftar, lalu pastikan foto tidak dapat dibuka lagi.",
+      "verification": [
+        "npx tsc --noEmit",
+        "npm test",
+        "npx expo-doctor"
+      ],
+      "status": "todo",
+      "dependsOn": [
+        "T-17"
+      ]
+    }
+  ]
+}
