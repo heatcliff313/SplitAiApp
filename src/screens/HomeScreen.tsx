@@ -8,11 +8,12 @@ import { Notice } from '../components/Notice';
 import { Screen } from '../components/Screen';
 import { isSupabaseConfigured } from '../lib/env';
 import { getErrorMessage } from '../lib/errors';
+import { getLastBillId } from '../lib/lastBill';
 import { ensureAnonymousSession } from '../lib/supabase';
 import type { RootStackParamList } from '../navigation/types';
 import { colors, spacing, typography } from '../theme';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
-import { useNavigation } from '@react-navigation/native';
+import { useFocusEffect, useNavigation } from '@react-navigation/native';
 
 type Status = 'loading' | 'ready' | 'unconfigured' | 'error';
 
@@ -20,6 +21,7 @@ export function HomeScreen() {
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
   const [status, setStatus] = useState<Status>('loading');
   const [message, setMessage] = useState('');
+  const [lastBillId, setLastBillId] = useState<string | null>(null);
 
   const bootstrap = useCallback(async () => {
     if (!isSupabaseConfigured) {
@@ -41,6 +43,18 @@ export function HomeScreen() {
   useEffect(() => {
     void bootstrap();
   }, [bootstrap]);
+
+  useFocusEffect(
+    useCallback(() => {
+      let active = true;
+      void getLastBillId().then((billId) => {
+        if (active) setLastBillId(billId);
+      });
+      return () => {
+        active = false;
+      };
+    }, []),
+  );
 
   const canStart = status === 'ready';
 
@@ -100,6 +114,17 @@ export function HomeScreen() {
           <Button label="Coba lagi" variant="secondary" onPress={() => void bootstrap()} />
         ) : null}
       </Card>
+
+      {canStart && lastBillId ? (
+        <Card title="Tagihan terakhir">
+          <Text style={styles.statusText}>Lanjutkan memeriksa hasil bacaan terakhir.</Text>
+          <Button
+            label="Lihat hasil"
+            variant="secondary"
+            onPress={() => navigation.navigate('BillReview', { billId: lastBillId })}
+          />
+        </Card>
+      ) : null}
 
       <Button
         label="Mulai tagihan"

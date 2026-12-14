@@ -26,6 +26,7 @@ export type BillItem = {
   unitPrice: number;
   lineTotal: number;
   position: number;
+  uncertain: boolean;
 };
 
 export type Participant = {

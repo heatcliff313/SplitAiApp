@@ -1,10 +1,17 @@
 import { isNetworkError } from '../errors';
-import { formatIDR } from '../format';
+import { formatDateID, formatIDR } from '../format';
 
 describe('formatIDR', () => {
   it('menampilkan rupiah dengan pemisah ribuan Indonesia', () => {
     expect(formatIDR(55000)).toBe('Rp 55.000');
     expect(formatIDR(1234567.4)).toBe('Rp 1.234.567');
+  });
+});
+
+describe('formatDateID', () => {
+  it('menampilkan tanggal Indonesia', () => {
+    expect(formatDateID('2026-12-14')).toBe('14 Desember 2026');
+    expect(formatDateID(null)).toBe('Tanggal tidak tercatat');
   });
 });
 

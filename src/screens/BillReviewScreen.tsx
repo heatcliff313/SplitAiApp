@@ -1,0 +1,291 @@
+import { useCallback, useEffect, useState } from 'react';
+import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
+
+import { Badge } from '../components/Badge';
+import { Button } from '../components/Button';
+import { Card } from '../components/Card';
+import { Notice } from '../components/Notice';
+import { Screen } from '../components/Screen';
+import { SectionTitle } from '../components/SectionTitle';
+import { getBillDetail, type BillDetail } from '../lib/bills';
+import { getErrorMessage } from '../lib/errors';
+import { formatDateID, formatIDR } from '../lib/format';
+import type { BillItem } from '../lib/types';
+import { colors, spacing, typography } from '../theme';
+
+type BillReviewScreenProps = {
+  route: { params: { billId: string } };
+};
+
+type ViewState =
+  | { status: 'loading' }
+  | { status: 'ready'; detail: BillDetail }
+  | { status: 'error'; message: string };
+
+export function BillReviewScreen({ route }: BillReviewScreenProps) {
+  const { billId } = route.params;
+  const [state, setState] = useState<ViewState>({ status: 'loading' });
+
+  const load = useCallback(async () => {
+    setState({ status: 'loading' });
+    try {
+      const detail = await getBillDetail(billId);
+      setState({ status: 'ready', detail });
+    } catch (error) {
+      setState({ status: 'error', message: getErrorMessage(error) });
+    }
+  }, [billId]);
+
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  if (state.status === 'loading') {
+    return (
+      <Screen>
+        <SectionTitle title="Hasil struk" subtitle="Memuat item dan biaya yang tersimpan." />
+        <Card>
+          <View style={styles.loading} accessibilityLabel="Memuat hasil struk">
+            <ActivityIndicator size="large" color={colors.primary} />
+            <Text style={styles.loadingText}>Memuat hasil struk...</Text>
+          </View>
+        </Card>
+      </Screen>
+    );
+  }
+
+  if (state.status === 'error') {
+    return (
+      <Screen>
+        <SectionTitle title="Hasil struk" />
+        <Card title="Tidak dapat dimuat">
+          <Notice tone="error" title="Hasil struk gagal dimuat" message={state.message} />
+          <Button label="Coba lagi" variant="secondary" onPress={() => void load()} />
+        </Card>
+      </Screen>
+    );
+  }
+
+  const { bill, items } = state.detail;
+  const itemsSum = items.reduce((sum, item) => sum + item.lineTotal, 0);
+  const expectedTotal = Math.max(
+    0,
+    itemsSum - bill.discount + bill.serviceCharge + bill.tax,
+  );
+  const mismatch = items.length > 0 && expectedTotal !== bill.total;
+  const statusLabel =
+    bill.status === 'draft' ? 'Draf' : bill.status === 'ready' ? 'Siap' : 'Dibagikan';
+
+  return (
+    <Screen>
+      <SectionTitle
+        title="Hasil struk"
+        subtitle="Periksa item dan biaya sebelum menentukan siapa memesan apa."
+      />
+
+      <Card title={bill.title ?? 'Tagihan tanpa nama'}>
+        <View style={styles.metaRow}>
+          <Text style={styles.date}>{formatDateID(bill.billDate)}</Text>
+          <Badge label={statusLabel} tone={bill.status === 'draft' ? 'warning' : 'success'} />
+        </View>
+        <Text style={styles.total} testID="bill-total">
+          {formatIDR(bill.total)}
+        </Text>
+        <Text style={styles.totalLabel}>Total tagihan</Text>
+      </Card>
+
+      <Card title="Ringkasan biaya">
+        <SummaryRow label="Subtotal item" value={formatIDR(itemsSum)} />
+        <SummaryRow
+          label="Diskon"
+          value={bill.discount > 0 ? `- ${formatIDR(bill.discount)}` : formatIDR(0)}
+        />
+        <SummaryRow label="Biaya layanan" value={formatIDR(bill.serviceCharge)} />
+        <SummaryRow label="Pajak" value={formatIDR(bill.tax)} />
+        <View style={styles.divider} />
+        <SummaryRow label="Total tagihan" value={formatIDR(bill.total)} emphasis />
+        {mismatch ? (
+          <Notice
+            tone="warning"
+            title="Total tidak cocok"
+            message={`Jumlah item dan biaya menghasilkan ${formatIDR(
+              expectedTotal,
+            )}, sedangkan total struk ${formatIDR(bill.total)}.`}
+          />
+        ) : null}
+      </Card>
+
+      <SectionTitle title="Item" subtitle={`${items.length} item terbaca dari struk.`} />
+
+      {items.length === 0 ? (
+        <Notice
+          tone="warning"
+          title="Belum ada item"
+          message="Hasil bacaan tidak memuat item. Kembali dan coba foto struk lain."
+        />
+      ) : (
+        <Card>
+          {items.map((item, index) => (
+            <View key={item.id}>
+              {index > 0 ? <View style={styles.itemDivider} /> : null}
+              <ItemRow item={item} />
+            </View>
+          ))}
+        </Card>
+      )}
+
+      <Text style={styles.footer}>
+        Angka bertanda Periksa berasal dari bacaan AI. Koreksi item akan tersedia pada tahap
+        berikutnya.
+      </Text>
+    </Screen>
+  );
+}
+
+function SummaryRow({
+  label,
+  value,
+  emphasis = false,
+}: {
+  label: string;
+  value: string;
+  emphasis?: boolean;
+}) {
+  return (
+    <View
+      accessible
+      accessibilityLabel={`${label}: ${value}`}
+      style={styles.summaryRow}
+    >
+      <Text style={[styles.summaryLabel, emphasis ? styles.emphasis : null]}>{label}</Text>
+      <Text style={[styles.summaryValue, emphasis ? styles.emphasis : null]}>{value}</Text>
+    </View>
+  );
+}
+
+function ItemRow({ item }: { item: BillItem }) {
+  const label = `${item.name}, ${item.qty} kali ${formatIDR(item.unitPrice)}, total ${formatIDR(
+    item.lineTotal,
+  )}${item.uncertain ? ', perlu diperiksa' : ''}`;
+
+  return (
+    <View
+      accessible
+      accessibilityLabel={label}
+      testID={`item-${item.id}`}
+      style={styles.itemRow}
+    >
+      <View style={styles.itemMain}>
+        <View style={styles.itemTitleRow}>
+          <Text style={styles.itemName}>{item.name}</Text>
+          {item.uncertain ? <Badge label="Periksa" tone="warning" /> : null}
+        </View>
+        <Text style={styles.itemMeta}>
+          {item.qty} x {formatIDR(item.unitPrice)}
+        </Text>
+      </View>
+      <Text style={styles.itemTotal}>{formatIDR(item.lineTotal)}</Text>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  loading: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: spacing.md,
+    paddingVertical: spacing.xl,
+  },
+  loadingText: {
+    fontSize: typography.small,
+    color: colors.textMuted,
+  },
+  metaRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: spacing.sm,
+  },
+  date: {
+    flex: 1,
+    fontSize: typography.small,
+    color: colors.textMuted,
+  },
+  total: {
+    fontSize: typography.title,
+    fontWeight: '800',
+    color: colors.text,
+  },
+  totalLabel: {
+    fontSize: typography.tiny,
+    color: colors.textMuted,
+  },
+  summaryRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: spacing.md,
+    minHeight: 28,
+  },
+  summaryLabel: {
+    flex: 1,
+    fontSize: typography.small,
+    color: colors.textMuted,
+  },
+  summaryValue: {
+    fontSize: typography.small,
+    color: colors.text,
+    fontWeight: '600',
+  },
+  emphasis: {
+    color: colors.text,
+    fontWeight: '800',
+    fontSize: typography.body,
+  },
+  divider: {
+    height: 1,
+    backgroundColor: colors.border,
+    marginVertical: spacing.xs,
+  },
+  itemRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: spacing.md,
+    minHeight: 56,
+  },
+  itemMain: {
+    flex: 1,
+    gap: spacing.xs,
+  },
+  itemTitleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+    flexWrap: 'wrap',
+  },
+  itemName: {
+    fontSize: typography.body,
+    fontWeight: '600',
+    color: colors.text,
+    flexShrink: 1,
+  },
+  itemMeta: {
+    fontSize: typography.tiny,
+    color: colors.textMuted,
+  },
+  itemTotal: {
+    fontSize: typography.small,
+    fontWeight: '700',
+    color: colors.text,
+  },
+  itemDivider: {
+    height: 1,
+    backgroundColor: colors.border,
+  },
+  footer: {
+    fontSize: typography.tiny,
+    color: colors.textMuted,
+    lineHeight: 18,
+  },
+});

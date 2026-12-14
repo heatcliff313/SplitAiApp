@@ -1,0 +1,116 @@
+import { render, screen, fireEvent } from '@testing-library/react-native';
+import { SafeAreaProvider } from 'react-native-safe-area-context';
+
+import { BillReviewScreen } from '../BillReviewScreen';
+import { getBillDetail, type BillDetail } from '../../lib/bills';
+
+jest.mock('../../lib/bills', () => ({
+  getBillDetail: jest.fn(),
+}));
+
+const getDetailMock = getBillDetail as jest.MockedFunction<typeof getBillDetail>;
+
+const detail: BillDetail = {
+  bill: {
+    id: 'bill-1',
+    ownerId: 'user-1',
+    title: 'Warung Sederhana',
+    billDate: '2026-12-14',
+    subtotal: 100000,
+    discount: 5000,
+    serviceCharge: 4750,
+    tax: 9975,
+    total: 109725,
+    roundingMode: 'raw',
+    status: 'draft',
+    receiptPath: 'user-1/bill-1/receipt.jpg',
+    createdAt: '2026-12-14T10:00:00.000Z',
+    updatedAt: '2026-12-14T10:00:00.000Z',
+  },
+  items: [
+    {
+      id: 'item-1',
+      billId: 'bill-1',
+      name: 'Nasi Goreng',
+      qty: 2,
+      unitPrice: 25000,
+      lineTotal: 50000,
+      position: 0,
+      uncertain: false,
+    },
+    {
+      id: 'item-2',
+      billId: 'bill-1',
+      name: 'Es Teh',
+      qty: 1,
+      unitPrice: 5000,
+      lineTotal: 5000,
+      position: 1,
+      uncertain: true,
+    },
+  ],
+};
+
+const metrics = {
+  frame: { x: 0, y: 0, width: 390, height: 844 },
+  insets: { top: 47, left: 0, right: 0, bottom: 34 },
+};
+
+function renderScreen() {
+  return render(
+    <SafeAreaProvider initialMetrics={metrics}>
+      <BillReviewScreen route={{ params: { billId: 'bill-1' } }} />
+    </SafeAreaProvider>,
+  );
+}
+
+beforeEach(() => {
+  jest.clearAllMocks();
+  getDetailMock.mockResolvedValue(detail);
+});
+
+describe('BillReviewScreen', () => {
+  it('menampilkan item, total, dan penanda keraguan', async () => {
+    await renderScreen();
+
+    expect(await screen.findByText('Warung Sederhana')).toBeOnTheScreen();
+    expect(screen.getByTestId('bill-total')).toHaveTextContent('Rp 109.725');
+    expect(screen.getByText('Nasi Goreng')).toBeOnTheScreen();
+    expect(screen.getByText('Es Teh')).toBeOnTheScreen();
+    expect(screen.getByText('Periksa')).toBeOnTheScreen();
+    expect(getDetailMock).toHaveBeenCalledWith('bill-1');
+  });
+
+  it('menampilkan peringatan bila total tidak cocok', async () => {
+    getDetailMock.mockResolvedValue({
+      ...detail,
+      bill: { ...detail.bill, total: 100000 },
+    });
+
+    await renderScreen();
+
+    expect(await screen.findByText('Total tidak cocok')).toBeOnTheScreen();
+    expect(screen.getByText(/sedangkan total struk Rp 100.000/)).toBeOnTheScreen();
+  });
+
+  it('menampilkan keadaan kosong tanpa item', async () => {
+    getDetailMock.mockResolvedValue({ ...detail, items: [] });
+
+    await renderScreen();
+
+    expect(await screen.findByText('Belum ada item')).toBeOnTheScreen();
+  });
+
+  it('menampilkan galat dan dapat mencoba lagi', async () => {
+    getDetailMock.mockRejectedValueOnce(new Error('Jaringan terputus'));
+
+    await renderScreen();
+
+    expect(await screen.findByText('Hasil struk gagal dimuat')).toBeOnTheScreen();
+    expect(screen.getByText('Jaringan terputus')).toBeOnTheScreen();
+
+    await fireEvent.press(screen.getByText('Coba lagi'));
+
+    expect(await screen.findByText('Warung Sederhana')).toBeOnTheScreen();
+  });
+});

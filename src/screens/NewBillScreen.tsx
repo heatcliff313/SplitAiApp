@@ -10,6 +10,7 @@ import { SectionTitle } from '../components/SectionTitle';
 import type { ExtractionResponse } from '../lib/bills';
 import { getErrorMessage, isNetworkError } from '../lib/errors';
 import { formatIDR } from '../lib/format';
+import { setLastBillId } from '../lib/lastBill';
 import { enqueuePendingUpload } from '../lib/pendingUploads';
 import {
   discardPreparedPhoto,
@@ -40,7 +41,11 @@ const PROGRESS_STEPS: Array<{ key: ReceiptStage; label: string }> = [
   { key: 'saving', label: 'Simpan hasil' },
 ];
 
-export function NewBillScreen() {
+type NewBillScreenProps = {
+  onExtracted?: (billId: string) => void;
+};
+
+export function NewBillScreen({ onExtracted }: NewBillScreenProps = {}) {
   const [photo, setPhoto] = useState<PreparedPhoto | null>(null);
   const [busy, setBusy] = useState<PhotoSource | null>(null);
   const [preparing, setPreparing] = useState(false);
@@ -178,6 +183,8 @@ export function NewBillScreen() {
 
       setResult(receipt.response);
       setStage('done');
+      await setLastBillId(receipt.billId);
+      onExtracted?.(receipt.billId);
     } catch (error) {
       const message = getErrorMessage(error);
 

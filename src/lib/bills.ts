@@ -1,5 +1,5 @@
 import { requireSupabase } from './supabase';
-import type { ReceiptExtraction } from './types';
+import type { Bill, BillItem, ReceiptExtraction } from './types';
 
 export type ExtractionMeta = {
   model?: string;
@@ -10,6 +10,11 @@ export type ExtractionMeta = {
 export type ExtractionResponse = {
   extraction: ReceiptExtraction;
   meta?: ExtractionMeta;
+};
+
+export type BillDetail = {
+  bill: Bill;
+  items: BillItem[];
 };
 
 export class ReceiptServiceError extends Error {
@@ -184,6 +189,10 @@ export async function saveExtraction(
     0,
   );
 
+  const uncertainPositions = extraction.items
+    .map((item, index) => (item.uncertain ? index : -1))
+    .filter((index) => index >= 0);
+
   const payload = {
     title: extraction.title ?? null,
     billDate: extraction.billDate ?? null,
@@ -197,7 +206,7 @@ export async function saveExtraction(
       qty: item.qty,
       unitPrice: item.unitPrice,
     })),
-    aiMeta: meta ?? {},
+    aiMeta: { ...(meta ?? {}), uncertainPositions },
   };
 
   const { error } = await client.rpc('save_receipt_extraction', {
@@ -216,4 +225,117 @@ export async function saveExtraction(
         : `Hasil bacaan gagal disimpan. ${error.message}`,
     );
   }
+}
+
+type BillRow = {
+  id: string;
+  owner_id: string;
+  title: string | null;
+  bill_date: string;
+  subtotal: number;
+  discount: number;
+  service_charge: number;
+  tax: number;
+  total: number;
+  rounding_mode: Bill['roundingMode'];
+  status: Bill['status'];
+  receipt_path: string | null;
+  ai_meta: unknown;
+  created_at: string;
+  updated_at: string;
+};
+
+type BillItemRow = {
+  id: string;
+  bill_id: string;
+  name: string;
+  qty: number;
+  unit_price: number;
+  line_total: number;
+  position: number;
+};
+
+export function mapBillDetail(billRow: BillRow, itemRows: BillItemRow[]): BillDetail {
+  const positions = new Set<number>();
+  const meta = billRow.ai_meta;
+
+  if (meta && typeof meta === 'object' && !Array.isArray(meta)) {
+    const rawPositions = (meta as { uncertainPositions?: unknown }).uncertainPositions;
+    if (Array.isArray(rawPositions)) {
+      for (const value of rawPositions) {
+        if (typeof value === 'number' && Number.isInteger(value)) {
+          positions.add(value);
+        }
+      }
+    }
+  }
+
+  const items: BillItem[] = itemRows.map((row) => ({
+    id: row.id,
+    billId: row.bill_id,
+    name: row.name,
+    qty: row.qty,
+    unitPrice: row.unit_price,
+    lineTotal: row.line_total,
+    position: row.position,
+    uncertain: positions.has(row.position),
+  }));
+
+  const bill: Bill = {
+    id: billRow.id,
+    ownerId: billRow.owner_id,
+    title: billRow.title,
+    billDate: billRow.bill_date,
+    subtotal: billRow.subtotal,
+    discount: billRow.discount,
+    serviceCharge: billRow.service_charge,
+    tax: billRow.tax,
+    total: billRow.total,
+    roundingMode: billRow.rounding_mode,
+    status: billRow.status,
+    receiptPath: billRow.receipt_path,
+    createdAt: billRow.created_at,
+    updatedAt: billRow.updated_at,
+  };
+
+  return { bill, items };
+}
+
+export async function getBillDetail(billId: string): Promise<BillDetail> {
+  const client = requireSupabase();
+
+  const { data: bill, error: billError } = await client
+    .from('bills')
+    .select(
+      'id, owner_id, title, bill_date, subtotal, discount, service_charge, tax, total, rounding_mode, status, receipt_path, ai_meta, created_at, updated_at',
+    )
+    .eq('id', billId)
+    .single();
+
+  if (billError || !bill) {
+    throw new ReceiptServiceError(
+      'BILL_NOT_FOUND',
+      404,
+      'Tagihan tidak ditemukan untuk sesi ini.',
+    );
+  }
+
+  const { data: items, error: itemsError } = await client
+    .from('bill_items')
+    .select('id, bill_id, name, qty, unit_price, line_total, position')
+    .eq('bill_id', billId)
+    .order('position', { ascending: true });
+
+  if (itemsError) {
+    throw new ReceiptServiceError(
+      'BILL_ITEMS_FAILED',
+      500,
+      'Item tagihan tidak dapat dimuat.',
+    );
+  }
+
+  return mapBillDetail(
+    bill as unknown as BillRow,
+    (items ?? []) as unknown as BillItemRow[],
+  );
 }

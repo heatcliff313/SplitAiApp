@@ -1,17 +1,29 @@
 import { useEffect } from 'react';
 import { AppState } from 'react-native';
 import { DefaultTheme, NavigationContainer, type Theme } from '@react-navigation/native';
-import { createNativeStackNavigator } from '@react-navigation/native-stack';
+import {
+  createNativeStackNavigator,
+  type NativeStackScreenProps,
+} from '@react-navigation/native-stack';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { processPendingUploads } from './src/lib/pendingUploads';
 import type { RootStackParamList } from './src/navigation/types';
+import { BillReviewScreen } from './src/screens/BillReviewScreen';
 import { HomeScreen } from './src/screens/HomeScreen';
 import { NewBillScreen } from './src/screens/NewBillScreen';
 import { colors } from './src/theme';
 
 const Stack = createNativeStackNavigator<RootStackParamList>();
+
+function NewBillRoute({ navigation }: NativeStackScreenProps<RootStackParamList, 'NewBill'>) {
+  return (
+    <NewBillScreen
+      onExtracted={(billId) => navigation.navigate('BillReview', { billId })}
+    />
+  );
+}
 
 const navigationTheme: Theme = {
   ...DefaultTheme,
@@ -53,8 +65,13 @@ export default function App() {
           <Stack.Screen name="Home" component={HomeScreen} options={{ headerShown: false }} />
           <Stack.Screen
             name="NewBill"
-            component={NewBillScreen}
+            component={NewBillRoute}
             options={{ title: 'Tagihan baru' }}
+          />
+          <Stack.Screen
+            name="BillReview"
+            component={BillReviewScreen}
+            options={{ title: 'Hasil struk' }}
           />
         </Stack.Navigator>
       </NavigationContainer>

@@ -10,6 +10,7 @@ import {
 } from '../../lib/receiptImage';
 import { processReceipt, type ReceiptResult } from '../../lib/receiptPipeline';
 import { enqueuePendingUpload } from '../../lib/pendingUploads';
+import { setLastBillId } from '../../lib/lastBill';
 import { ensureAnonymousSession } from '../../lib/supabase';
 
 jest.mock('../../lib/receiptPicker', () => ({
@@ -35,6 +36,11 @@ jest.mock('../../lib/supabase', () => ({
   ensureAnonymousSession: jest.fn(),
 }));
 
+jest.mock('../../lib/lastBill', () => ({
+  setLastBillId: jest.fn(),
+  getLastBillId: jest.fn(),
+}));
+
 const cameraMock = pickFromCamera as jest.MockedFunction<typeof pickFromCamera>;
 const libraryMock = pickFromLibrary as jest.MockedFunction<typeof pickFromLibrary>;
 const prepareMock = prepareReceiptPhoto as jest.MockedFunction<typeof prepareReceiptPhoto>;
@@ -43,6 +49,7 @@ const existsMock = preparedPhotoExists as jest.MockedFunction<typeof preparedPho
 const processMock = processReceipt as jest.MockedFunction<typeof processReceipt>;
 const enqueueMock = enqueuePendingUpload as jest.MockedFunction<typeof enqueuePendingUpload>;
 const sessionMock = ensureAnonymousSession as jest.MockedFunction<typeof ensureAnonymousSession>;
+const lastBillMock = setLastBillId as jest.MockedFunction<typeof setLastBillId>;
 
 const photo = {
   uri: 'file:///tmp/struk.jpg',
@@ -83,10 +90,10 @@ const metrics = {
   insets: { top: 47, left: 0, right: 0, bottom: 34 },
 };
 
-function renderScreen() {
+function renderScreen(onExtracted?: (billId: string) => void) {
   return render(
     <SafeAreaProvider initialMetrics={metrics}>
-      <NewBillScreen />
+      <NewBillScreen onExtracted={onExtracted} />
     </SafeAreaProvider>,
   );
 }
@@ -102,6 +109,7 @@ beforeEach(() => {
   existsMock.mockResolvedValue(true);
   sessionMock.mockResolvedValue({ ready: true, userId: 'user-1' });
   processMock.mockResolvedValue(receiptResult);
+  lastBillMock.mockResolvedValue();
   enqueueMock.mockResolvedValue({
     id: 'pending-1',
     billId: 'bill-queue',
@@ -166,10 +174,11 @@ describe('NewBillScreen', () => {
     expect(screen.getByTestId('preview-image')).toBeOnTheScreen();
   });
 
-  it('membaca struk dan menyimpan hasil', async () => {
+  it('membaca struk, menyimpan hasil, dan membuka pemeriksaan', async () => {
     cameraMock.mockResolvedValue({ status: 'picked', photo });
+    const onExtracted = jest.fn();
 
-    await renderScreen();
+    await renderScreen(onExtracted);
     await fireEvent.press(screen.getByText('Ambil dengan kamera'));
     expect(await screen.findByTestId('preview-image')).toBeOnTheScreen();
 
@@ -180,6 +189,8 @@ describe('NewBillScreen', () => {
     expect(processMock).toHaveBeenCalledWith(
       expect.objectContaining({ userId: 'user-1', photoUri: photo.uri }),
     );
+    expect(lastBillMock).toHaveBeenCalledWith('bill-1');
+    expect(onExtracted).toHaveBeenCalledWith('bill-1');
   });
 
   it('menyimpan antrean saat koneksi terputus', async () => {
