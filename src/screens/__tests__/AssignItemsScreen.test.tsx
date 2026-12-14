@@ -2,7 +2,11 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react-nativ
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { AssignItemsScreen } from '../AssignItemsScreen';
-import { getBillDetail, type BillDetail } from '../../lib/bills';
+import {
+  getBillDetail,
+  updateBillStatus,
+  type BillDetail,
+} from '../../lib/bills';
 import { getParticipants } from '../../lib/participants';
 import { getItemAssignments, syncItemAssignments } from '../../lib/assignments';
 import {
@@ -13,6 +17,7 @@ import {
 
 jest.mock('../../lib/bills', () => ({
   getBillDetail: jest.fn(),
+  updateBillStatus: jest.fn(),
 }));
 
 jest.mock('../../lib/participants', () => ({
@@ -31,6 +36,7 @@ jest.mock('../../lib/assignmentDrafts', () => ({
 }));
 
 const getDetailMock = getBillDetail as jest.MockedFunction<typeof getBillDetail>;
+const updateStatusMock = updateBillStatus as jest.MockedFunction<typeof updateBillStatus>;
 const getParticipantsMock = getParticipants as jest.MockedFunction<typeof getParticipants>;
 const getAssignmentsMock = getItemAssignments as jest.MockedFunction<typeof getItemAssignments>;
 const syncMock = syncItemAssignments as jest.MockedFunction<typeof syncItemAssignments>;
@@ -106,6 +112,7 @@ function renderScreen() {
 beforeEach(() => {
   jest.clearAllMocks();
   getDetailMock.mockResolvedValue(detail);
+  updateStatusMock.mockResolvedValue();
   getParticipantsMock.mockResolvedValue(participants);
   getAssignmentsMock.mockResolvedValue({ 'item-1': ['p1'], 'item-2': [] });
   syncMock.mockResolvedValue(2);

@@ -326,6 +326,27 @@ export async function updateBillItems(
   await saveBillPayload(billId, payload, 'Perubahan item gagal disimpan.');
 }
 
+export async function updateBillStatus(
+  billId: string,
+  status: Bill['status'],
+): Promise<void> {
+  const client = requireSupabase();
+  const { data, error } = await client
+    .from('bills')
+    .update({ status })
+    .eq('id', billId)
+    .select('id')
+    .single();
+
+  if (error || !data) {
+    throw new ReceiptServiceError(
+      'STATUS_SAVE_FAILED',
+      500,
+      `Status tagihan gagal disimpan.${error?.message ? ` ${error.message}` : ''}`,
+    );
+  }
+}
+
 export async function updateRoundingMode(
   billId: string,
   mode: Bill['roundingMode'],

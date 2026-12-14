@@ -7,4 +7,4 @@ export const isSupabaseConfigured =
 export const APP_NAME = 'SplitApp';
 
 // Penanda sementara untuk memastikan perangkat memuat bundel terbaru.
-export const APP_BUILD = '2026-12-14.15';
+export const APP_BUILD = '2026-12-14.16';

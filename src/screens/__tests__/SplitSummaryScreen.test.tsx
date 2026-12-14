@@ -4,6 +4,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { SplitSummaryScreen } from '../SplitSummaryScreen';
 import {
   getBillDetail,
+  updateBillStatus,
   updateRoundingMode,
   type BillDetail,
 } from '../../lib/bills';
@@ -14,6 +15,7 @@ import { copyShareText, shareShareText } from '../../lib/shareActions';
 jest.mock('../../lib/bills', () => ({
   getBillDetail: jest.fn(),
   updateRoundingMode: jest.fn(),
+  updateBillStatus: jest.fn(),
 }));
 
 jest.mock('../../lib/participants', () => ({
@@ -31,6 +33,7 @@ jest.mock('../../lib/shareActions', () => ({
 
 const getDetailMock = getBillDetail as jest.MockedFunction<typeof getBillDetail>;
 const updateModeMock = updateRoundingMode as jest.MockedFunction<typeof updateRoundingMode>;
+const updateStatusMock = updateBillStatus as jest.MockedFunction<typeof updateBillStatus>;
 const getParticipantsMock = getParticipants as jest.MockedFunction<typeof getParticipants>;
 const getAssignmentsMock = getItemAssignments as jest.MockedFunction<typeof getItemAssignments>;
 const copyMock = copyShareText as jest.MockedFunction<typeof copyShareText>;
@@ -105,6 +108,7 @@ beforeEach(() => {
   getDetailMock.mockResolvedValue(detail);
   getParticipantsMock.mockResolvedValue(participants);
   updateModeMock.mockResolvedValue();
+  updateStatusMock.mockResolvedValue();
   copyMock.mockResolvedValue(true);
   shareMock.mockResolvedValue({ status: 'shared' });
   getAssignmentsMock.mockResolvedValue({

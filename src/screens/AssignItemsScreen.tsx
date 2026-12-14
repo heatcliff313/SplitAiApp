@@ -25,7 +25,11 @@ import {
   getAssignmentDraft,
   saveAssignmentDraft,
 } from '../lib/assignmentDrafts';
-import { getBillDetail, type BillDetail } from '../lib/bills';
+import {
+  getBillDetail,
+  updateBillStatus,
+  type BillDetail,
+} from '../lib/bills';
 import { describeError, errorTitle, getErrorMessage, isNetworkError } from '../lib/errors';
 import { APP_BUILD } from '../lib/env';
 import { formatIDR } from '../lib/format';
@@ -188,6 +192,14 @@ export function AssignItemsScreen({ route, navigation }: AssignItemsScreenProps)
     try {
       await syncItemAssignments(detail.bill.id, assignments);
       await clearAssignmentDraft(detail.bill.id);
+
+      const allAssigned = detail.items.every(
+        (item) => (assignmentMap[item.id]?.length ?? 0) > 0,
+      );
+      if (allAssigned && participants.length >= 2) {
+        void updateBillStatus(detail.bill.id, 'ready').catch(() => undefined);
+      }
+
       setSaving(false);
       setDirty(false);
       navigation.goBack();

@@ -17,6 +17,7 @@ import { SectionTitle } from '../components/SectionTitle';
 import { getItemAssignments } from '../lib/assignments';
 import {
   getBillDetail,
+  updateBillStatus,
   updateRoundingMode,
   type BillDetail,
 } from '../lib/bills';
@@ -216,6 +217,12 @@ export function SplitSummaryScreen({ route, navigation }: SplitSummaryScreenProp
   const handleShare = async (text: string) => {
     const outcome = await shareShareText(text);
     if (outcome.status === 'shared') {
+      void updateBillStatus(billId, 'shared').catch(() => undefined);
+      setDetail((current) =>
+        current
+          ? { ...current, bill: { ...current.bill, status: 'shared' } }
+          : current,
+      );
       setActionMessage({
         tone: 'success',
         title: 'Siap dibagikan',
@@ -266,7 +273,16 @@ export function SplitSummaryScreen({ route, navigation }: SplitSummaryScreenProp
       <Card title={detail.bill.title ?? 'Tagihan tanpa nama'}>
         <View style={styles.metaRow}>
           <Text style={styles.date}>{formatDateID(detail.bill.billDate)}</Text>
-          <Badge label={detail.bill.status === 'draft' ? 'Draf' : 'Siap'} tone="warning" />
+          <Badge
+            label={
+              detail.bill.status === 'draft'
+                ? 'Draf'
+                : detail.bill.status === 'ready'
+                  ? 'Siap'
+                  : 'Dibagikan'
+            }
+            tone={detail.bill.status === 'draft' ? 'warning' : 'success'}
+          />
         </View>
         <View style={styles.totalRow}>
           <Text style={styles.totalLabel}>Total tagihan</Text>
