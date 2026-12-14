@@ -8,8 +8,14 @@ import { Card } from '../components/Card';
 import { Notice } from '../components/Notice';
 import { Screen } from '../components/Screen';
 import { SectionTitle } from '../components/SectionTitle';
-import { getBillDetail, type BillDetail } from '../lib/bills';
-import { getErrorMessage } from '../lib/errors';
+import {
+  deleteBill,
+  deleteReceipt,
+  getBillDetail,
+  type BillDetail,
+} from '../lib/bills';
+import { describeError, getErrorMessage, isNetworkError } from '../lib/errors';
+import { enqueuePendingDeletion } from '../lib/pendingDeletions';
 import { formatDateID, formatIDR } from '../lib/format';
 import type { BillItem } from '../lib/types';
 import { colors, spacing, typography } from '../theme';
@@ -24,8 +30,9 @@ type BillReviewScreenProps = {
         | 'Reprocess'
         | 'Participants'
         | 'AssignItems'
-        | 'SplitSummary',
-      params: { billId: string },
+        | 'SplitSummary'
+        | 'Home',
+      params?: { billId: string },
     ) => void;
   };
 };
@@ -38,6 +45,12 @@ type ViewState =
 export function BillReviewScreen({ route, navigation }: BillReviewScreenProps) {
   const { billId } = route.params;
   const [state, setState] = useState<ViewState>({ status: 'loading' });
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+  const [deleteError, setDeleteError] = useState('');
+  const [deleteDetail, setDeleteDetail] = useState('');
+  const [deleteQueued, setDeleteQueued] = useState(false);
+  const [photoRetryPath, setPhotoRetryPath] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     setState({ status: 'loading' });
@@ -54,6 +67,59 @@ export function BillReviewScreen({ route, navigation }: BillReviewScreenProps) {
       void load();
     }, [load]),
   );
+
+  const handleDelete = async () => {
+    if (deleting) return;
+
+    setDeleting(true);
+    setDeleteError('');
+    setDeleteDetail('');
+    setDeleteQueued(false);
+
+    try {
+      const result = await deleteBill(billId);
+      setDeleting(false);
+      if (result.photoDeleted) {
+        navigation.navigate('Home');
+        return;
+      }
+      setConfirmDelete(false);
+      setPhotoRetryPath(result.receiptPath);
+    } catch (error) {
+      setDeleting(false);
+      setDeleteError(getErrorMessage(error));
+      setDeleteDetail(describeError(error));
+
+      if (isNetworkError(error)) {
+        try {
+          await enqueuePendingDeletion(billId);
+          setDeleteQueued(true);
+          setDeleteError(
+            'Koneksi terputus. Penghapusan disimpan dan akan dicoba lagi saat online.',
+          );
+        } catch {
+          setDeleteQueued(false);
+        }
+      }
+    }
+  };
+
+  const retryPhotoDelete = async () => {
+    if (!photoRetryPath || deleting) return;
+
+    setDeleting(true);
+    setDeleteError('');
+    try {
+      await deleteReceipt(photoRetryPath);
+      setPhotoRetryPath(null);
+      setDeleting(false);
+      navigation.navigate('Home');
+    } catch (error) {
+      setDeleting(false);
+      setDeleteError(getErrorMessage(error));
+      setDeleteDetail(describeError(error));
+    }
+  };
 
   if (state.status === 'loading') {
     return (
@@ -180,7 +246,76 @@ export function BillReviewScreen({ route, navigation }: BillReviewScreenProps) {
           variant="ghost"
           onPress={() => navigation.navigate('Reprocess', { billId })}
         />
+        <Button
+          label="Hapus tagihan"
+          variant="danger"
+          onPress={() => setConfirmDelete(true)}
+        />
       </Card>
+
+      {confirmDelete ? (
+        <Card title="Hapus tagihan?">
+          <Notice
+            tone="warning"
+            title={`Hapus ${bill.title ?? 'tagihan ini'}?`}
+            message={`Tagihan ${formatIDR(
+              bill.total,
+            )} beserta item, peserta, penugasan, dan foto struk akan dihapus.`}
+          />
+          <Button
+            label="Ya, hapus tagihan"
+            variant="danger"
+            loading={deleting}
+            onPress={() => void handleDelete()}
+          />
+          <Button
+            label="Batal"
+            variant="secondary"
+            onPress={() => setConfirmDelete(false)}
+          />
+        </Card>
+      ) : null}
+
+      {photoRetryPath ? (
+        <Card title="Tagihan dihapus">
+          <Notice
+            tone="warning"
+            title="Foto belum terhapus"
+            message="Tagihan sudah dihapus, tetapi foto struk gagal dibersihkan dari penyimpanan."
+          />
+          <Button
+            label="Coba bersihkan foto"
+            variant="secondary"
+            loading={deleting}
+            onPress={() => void retryPhotoDelete()}
+          />
+          <Button
+            label="Kembali ke beranda"
+            variant="ghost"
+            onPress={() => navigation.navigate('Home')}
+          />
+        </Card>
+      ) : null}
+
+      {deleteError ? (
+        <Card title="Penghapusan gagal">
+          <Notice
+            tone={deleteQueued ? 'warning' : 'error'}
+            title={deleteQueued ? 'Menunggu koneksi' : 'Tagihan gagal dihapus'}
+            message={deleteError}
+          />
+          {deleteDetail ? (
+            <Text selectable style={styles.errorDetail}>
+              Kode: {deleteDetail}
+            </Text>
+          ) : null}
+          <Button
+            label="Coba lagi"
+            variant="secondary"
+            onPress={() => void handleDelete()}
+          />
+        </Card>
+      ) : null}
 
       <Text style={styles.footer}>
         Angka bertanda Periksa berasal dari bacaan AI. Setelah item diedit, penanda keraguan
@@ -330,6 +465,10 @@ const styles = StyleSheet.create({
   itemDivider: {
     height: 1,
     backgroundColor: colors.border,
+  },
+  errorDetail: {
+    fontSize: typography.tiny,
+    color: colors.textMuted,
   },
   footer: {
     fontSize: typography.tiny,

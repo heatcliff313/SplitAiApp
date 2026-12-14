@@ -418,6 +418,69 @@ export async function getBills(limit = 20): Promise<BillSummary[]> {
   return ((data ?? []) as BillSummaryRow[]).map(mapBillSummary);
 }
 
+export type DeleteBillResult = {
+  photoDeleted: boolean;
+  receiptPath: string | null;
+};
+
+export async function deleteReceipt(path: string): Promise<void> {
+  const client = requireSupabase();
+  const { error } = await client.storage.from('receipts').remove([path]);
+  if (error) {
+    throw new ReceiptServiceError(
+      'PHOTO_DELETE_FAILED',
+      500,
+      `Foto struk gagal dihapus. ${error.message}`,
+    );
+  }
+}
+
+export async function deleteBill(billId: string): Promise<DeleteBillResult> {
+  const client = requireSupabase();
+
+  const { data: bill, error: loadError } = await client
+    .from('bills')
+    .select('id, receipt_path')
+    .eq('id', billId)
+    .single();
+
+  if (loadError || !bill) {
+    throw new ReceiptServiceError(
+      'BILL_NOT_FOUND',
+      404,
+      'Tagihan tidak ditemukan untuk sesi ini.',
+    );
+  }
+
+  const receiptPath =
+    typeof bill.receipt_path === 'string' ? bill.receipt_path : null;
+
+  const { data: deleted, error: deleteError } = await client
+    .from('bills')
+    .delete()
+    .eq('id', billId)
+    .select('id')
+    .single();
+
+  if (deleteError || !deleted) {
+    throw new ReceiptServiceError(
+      'BILL_DELETE_FAILED',
+      500,
+      `Tagihan gagal dihapus.${deleteError?.message ? ` ${deleteError.message}` : ''}`,
+    );
+  }
+
+  if (!receiptPath) {
+    return { photoDeleted: true, receiptPath: null };
+  }
+
+  const { error: storageError } = await client.storage
+    .from('receipts')
+    .remove([receiptPath]);
+
+  return { photoDeleted: !storageError, receiptPath };
+}
+
 type BillRow = {
   id: string;
   owner_id: string;

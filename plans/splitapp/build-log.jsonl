@@ -32,3 +32,5 @@
 {"at":"2026-12-14T02:41:32.650Z","task":"T-16","from":"doing","to":"done","note":"tsc lulus; 149/149 tes; expo-doctor 20/20; bundel Android lulus; salin, share, dan fallback selesai"}
 {"at":"2026-12-14T02:41:45.449Z","task":"T-17","from":"todo","to":"doing","note":"mulai riwayat tagihan, cache offline, dan pembukaan ulang"}
 {"at":"2026-12-14T02:43:50.854Z","task":"T-17","from":"doing","to":"done","note":"tsc lulus; 156/156 tes; expo-doctor 20/20; bundel Android lulus; riwayat, cache offline, dan status unsynced selesai"}
+{"at":"2026-12-14T02:44:06.521Z","task":"T-18","from":"todo","to":"doing","note":"mulai hapus tagihan, foto, konfirmasi, dan antrean offline"}
+{"at":"2026-12-14T02:46:19.353Z","task":"T-18","from":"doing","to":"done","note":"tsc lulus; 163/163 tes; expo-doctor 20/20; bundel Android lulus; hapus tagihan + foto + cascade + antrean offline teruji nyata"}

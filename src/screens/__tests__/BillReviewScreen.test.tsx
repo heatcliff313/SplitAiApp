@@ -2,7 +2,13 @@ import { render, screen, fireEvent } from '@testing-library/react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { BillReviewScreen } from '../BillReviewScreen';
-import { getBillDetail, type BillDetail } from '../../lib/bills';
+import {
+  deleteBill,
+  deleteReceipt,
+  getBillDetail,
+  type BillDetail,
+} from '../../lib/bills';
+import { enqueuePendingDeletion } from '../../lib/pendingDeletions';
 
 jest.mock('@react-navigation/native', () => ({
   ...jest.requireActual('@react-navigation/native'),
@@ -14,9 +20,20 @@ jest.mock('@react-navigation/native', () => ({
 
 jest.mock('../../lib/bills', () => ({
   getBillDetail: jest.fn(),
+  deleteBill: jest.fn(),
+  deleteReceipt: jest.fn(),
+}));
+
+jest.mock('../../lib/pendingDeletions', () => ({
+  enqueuePendingDeletion: jest.fn(),
 }));
 
 const getDetailMock = getBillDetail as jest.MockedFunction<typeof getBillDetail>;
+const deleteBillMock = deleteBill as jest.MockedFunction<typeof deleteBill>;
+const deleteReceiptMock = deleteReceipt as jest.MockedFunction<typeof deleteReceipt>;
+const enqueueDeleteMock = enqueuePendingDeletion as jest.MockedFunction<
+  typeof enqueuePendingDeletion
+>;
 
 const detail: BillDetail = {
   bill: {
@@ -81,6 +98,13 @@ beforeEach(() => {
   jest.clearAllMocks();
   navigate.mockClear();
   getDetailMock.mockResolvedValue(detail);
+  deleteBillMock.mockResolvedValue({ photoDeleted: true, receiptPath: 'path' });
+  deleteReceiptMock.mockResolvedValue();
+  enqueueDeleteMock.mockResolvedValue({
+    id: 'delete-1',
+    billId: 'bill-1',
+    createdAt: '2026-12-14T10:00:00.000Z',
+  });
 });
 
 describe('BillReviewScreen', () => {
@@ -159,6 +183,52 @@ describe('BillReviewScreen', () => {
     await fireEvent.press(screen.getByText('Proses ulang foto'));
 
     expect(navigate).toHaveBeenCalledWith('Reprocess', { billId: 'bill-1' });
+  });
+
+  it('menghapus tagihan setelah konfirmasi', async () => {
+    await renderScreen();
+    expect(await screen.findByText('Warung Sederhana')).toBeOnTheScreen();
+
+    await fireEvent.press(screen.getByText('Hapus tagihan'));
+    expect(await screen.findByText('Hapus tagihan?')).toBeOnTheScreen();
+    expect(screen.getByText(/beserta item, peserta, penugasan, dan foto struk/)).toBeOnTheScreen();
+
+    await fireEvent.press(screen.getByText('Ya, hapus tagihan'));
+
+    expect(deleteBillMock).toHaveBeenCalledWith('bill-1');
+    expect(navigate).toHaveBeenCalledWith('Home');
+  });
+
+  it('menyimpan penghapusan ke antrean saat offline', async () => {
+    deleteBillMock.mockRejectedValue(new Error('Network request failed'));
+    await renderScreen();
+    expect(await screen.findByText('Warung Sederhana')).toBeOnTheScreen();
+
+    await fireEvent.press(screen.getByText('Hapus tagihan'));
+    await fireEvent.press(screen.getByText('Ya, hapus tagihan'));
+
+    expect(await screen.findByText('Menunggu koneksi')).toBeOnTheScreen();
+    expect(enqueueDeleteMock).toHaveBeenCalledWith('bill-1');
+  });
+
+  it('menawarkan pembersihan foto bila foto gagal dihapus', async () => {
+    deleteBillMock.mockResolvedValue({
+      photoDeleted: false,
+      receiptPath: 'user-1/bill-1/receipt.jpg',
+    });
+    await renderScreen();
+    expect(await screen.findByText('Warung Sederhana')).toBeOnTheScreen();
+
+    await fireEvent.press(screen.getByText('Hapus tagihan'));
+    await fireEvent.press(screen.getByText('Ya, hapus tagihan'));
+
+    expect(await screen.findByText('Tagihan dihapus')).toBeOnTheScreen();
+    expect(screen.getByText('Foto belum terhapus')).toBeOnTheScreen();
+
+    await fireEvent.press(screen.getByText('Coba bersihkan foto'));
+
+    expect(deleteReceiptMock).toHaveBeenCalledWith('user-1/bill-1/receipt.jpg');
+    expect(navigate).toHaveBeenCalledWith('Home');
   });
 
   it('menampilkan keadaan kosong tanpa item', async () => {

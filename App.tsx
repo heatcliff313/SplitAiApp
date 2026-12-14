@@ -12,6 +12,7 @@ import { processAssignmentDrafts } from './src/lib/assignmentDrafts';
 import { processChargeDrafts } from './src/lib/chargeDrafts';
 import { processItemDrafts } from './src/lib/itemDrafts';
 import { processParticipantDrafts } from './src/lib/participantDrafts';
+import { processPendingDeletions } from './src/lib/pendingDeletions';
 import { processPendingUploads } from './src/lib/pendingUploads';
 import type { RootStackParamList } from './src/navigation/types';
 import { AssignItemsScreen } from './src/screens/AssignItemsScreen';
@@ -55,6 +56,7 @@ export default function App() {
       await processChargeDrafts();
       await processParticipantDrafts();
       await processAssignmentDrafts();
+      await processPendingDeletions();
     };
 
     void run();
