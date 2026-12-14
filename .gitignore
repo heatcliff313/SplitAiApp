@@ -47,3 +47,6 @@ coverage/
 
 # app-builder evidence (dibuat ulang setiap preflight)
 plans/*/preflight.json
+
+# metadata lokal Supabase CLI
+supabase/.temp/
