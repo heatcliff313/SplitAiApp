@@ -400,6 +400,7 @@ const styles = StyleSheet.create({
     fontSize: typography.title,
     fontWeight: '800',
     color: colors.text,
+    fontVariant: ['tabular-nums'],
   },
   totalLabel: {
     fontSize: typography.tiny,
@@ -421,6 +422,7 @@ const styles = StyleSheet.create({
     fontSize: typography.small,
     color: colors.text,
     fontWeight: '600',
+    fontVariant: ['tabular-nums'],
   },
   emphasis: {
     color: colors.text,
@@ -463,6 +465,7 @@ const styles = StyleSheet.create({
     fontSize: typography.small,
     fontWeight: '700',
     color: colors.text,
+    fontVariant: ['tabular-nums'],
   },
   itemDivider: {
     height: 1,

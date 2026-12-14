@@ -453,6 +453,7 @@ const styles = StyleSheet.create({
     fontSize: typography.small,
     fontWeight: '700',
     color: colors.text,
+    fontVariant: ['tabular-nums'],
   },
   divider: {
     height: 1,
@@ -478,6 +479,7 @@ const styles = StyleSheet.create({
     fontSize: typography.body,
     fontWeight: '800',
     color: colors.text,
+    fontVariant: ['tabular-nums'],
   },
   saveError: {
     gap: spacing.xs,
