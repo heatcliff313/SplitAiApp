@@ -30,3 +30,5 @@
 {"at":"2026-12-14T02:40:14.759Z","task":"T-15","from":"doing","to":"done","note":"tsc lulus; 142/142 tes; expo-doctor 20/20; bundel Android lulus; teks rekap + pratinjau selesai"}
 {"at":"2026-12-14T02:40:24.245Z","task":"T-16","from":"todo","to":"doing","note":"mulai salin teks, lembar berbagi, dan fallback"}
 {"at":"2026-12-14T02:41:32.650Z","task":"T-16","from":"doing","to":"done","note":"tsc lulus; 149/149 tes; expo-doctor 20/20; bundel Android lulus; salin, share, dan fallback selesai"}
+{"at":"2026-12-14T02:41:45.449Z","task":"T-17","from":"todo","to":"doing","note":"mulai riwayat tagihan, cache offline, dan pembukaan ulang"}
+{"at":"2026-12-14T02:43:50.854Z","task":"T-17","from":"doing","to":"done","note":"tsc lulus; 156/156 tes; expo-doctor 20/20; bundel Android lulus; riwayat, cache offline, dan status unsynced selesai"}

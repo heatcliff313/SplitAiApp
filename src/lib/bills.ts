@@ -20,6 +20,17 @@ export type BillDetail = {
   items: BillItem[];
 };
 
+export type BillSummary = {
+  id: string;
+  title: string | null;
+  billDate: string;
+  total: number;
+  status: Bill['status'];
+  roundingMode: Bill['roundingMode'];
+  createdAt: string;
+  updatedAt: string;
+};
+
 export type EditableBillItem = {
   name: string;
   qty: number;
@@ -360,6 +371,51 @@ export async function updateBillCharges(
       `Biaya tagihan gagal disimpan.${error?.message ? ` ${error.message}` : ''}`,
     );
   }
+}
+
+type BillSummaryRow = {
+  id: string;
+  title: string | null;
+  bill_date: string;
+  total: number;
+  status: Bill['status'];
+  rounding_mode: Bill['roundingMode'];
+  created_at: string;
+  updated_at: string;
+};
+
+export function mapBillSummary(row: BillSummaryRow): BillSummary {
+  return {
+    id: row.id,
+    title: row.title,
+    billDate: row.bill_date,
+    total: row.total,
+    status: row.status,
+    roundingMode: row.rounding_mode,
+    createdAt: row.created_at,
+    updatedAt: row.updated_at,
+  };
+}
+
+export async function getBills(limit = 20): Promise<BillSummary[]> {
+  const client = requireSupabase();
+  const safeLimit = Math.min(50, Math.max(1, Math.round(limit)));
+
+  const { data, error } = await client
+    .from('bills')
+    .select('id, title, bill_date, total, status, rounding_mode, created_at, updated_at')
+    .order('created_at', { ascending: false })
+    .limit(safeLimit);
+
+  if (error) {
+    throw new ReceiptServiceError(
+      'BILLS_LOAD_FAILED',
+      500,
+      `Riwayat tagihan gagal dimuat. ${error.message}`,
+    );
+  }
+
+  return ((data ?? []) as BillSummaryRow[]).map(mapBillSummary);
 }
 
 type BillRow = {
