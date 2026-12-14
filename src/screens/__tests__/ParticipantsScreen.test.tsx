@@ -3,7 +3,11 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { ParticipantsScreen } from '../ParticipantsScreen';
 import { getBillDetail, type BillDetail } from '../../lib/bills';
-import { getParticipants, syncParticipants } from '../../lib/participants';
+import {
+  getAssignedItemCount,
+  getParticipants,
+  syncParticipants,
+} from '../../lib/participants';
 import {
   clearParticipantDraft,
   getParticipantDraft,
@@ -17,6 +21,7 @@ jest.mock('../../lib/bills', () => ({
 jest.mock('../../lib/participants', () => ({
   getParticipants: jest.fn(),
   syncParticipants: jest.fn(),
+  getAssignedItemCount: jest.fn(),
 }));
 
 jest.mock('../../lib/participantDrafts', () => ({
@@ -28,6 +33,7 @@ jest.mock('../../lib/participantDrafts', () => ({
 const getDetailMock = getBillDetail as jest.MockedFunction<typeof getBillDetail>;
 const getParticipantsMock = getParticipants as jest.MockedFunction<typeof getParticipants>;
 const syncMock = syncParticipants as jest.MockedFunction<typeof syncParticipants>;
+const countMock = getAssignedItemCount as jest.MockedFunction<typeof getAssignedItemCount>;
 const getDraftMock = getParticipantDraft as jest.MockedFunction<typeof getParticipantDraft>;
 const saveDraftMock = saveParticipantDraft as jest.MockedFunction<typeof saveParticipantDraft>;
 const clearDraftMock = clearParticipantDraft as jest.MockedFunction<typeof clearParticipantDraft>;
@@ -56,6 +62,12 @@ const participants = [
   { id: 'p1', billId: 'bill-1', name: 'Andi', position: 0 },
 ];
 
+const threeParticipants = [
+  ...participants,
+  { id: 'p2', billId: 'bill-1', name: 'Budi', position: 1 },
+  { id: 'p3', billId: 'bill-1', name: 'Citra', position: 2 },
+];
+
 const metrics = {
   frame: { x: 0, y: 0, width: 390, height: 844 },
   insets: { top: 47, left: 0, right: 0, bottom: 34 },
@@ -79,6 +91,7 @@ beforeEach(() => {
   getDetailMock.mockResolvedValue(detail);
   getParticipantsMock.mockResolvedValue(participants);
   syncMock.mockResolvedValue(participants);
+  countMock.mockResolvedValue(3);
   getDraftMock.mockResolvedValue(null);
   saveDraftMock.mockResolvedValue();
   clearDraftMock.mockResolvedValue();
@@ -146,6 +159,68 @@ describe('ParticipantsScreen', () => {
 
     expect(await screen.findByText('Menunggu koneksi')).toBeOnTheScreen();
     expect(saveDraftMock).toHaveBeenCalledWith('bill-1', [{ id: 'p1', name: 'Andi' }]);
+  });
+
+  it('menghapus peserta setelah konfirmasi dan menyimpan sisa peserta', async () => {
+    getParticipantsMock.mockResolvedValue(threeParticipants);
+
+    await renderScreen();
+    expect(await screen.findByDisplayValue('Budi')).toBeOnTheScreen();
+
+    await fireEvent.press(screen.getAllByText('Hapus peserta')[1]);
+
+    expect(await screen.findByText('Hapus peserta?')).toBeOnTheScreen();
+    expect(countMock).toHaveBeenCalledWith('p2');
+    expect(screen.getByText(/3 item yang ditugaskan/)).toBeOnTheScreen();
+
+    await fireEvent.press(screen.getByText('Ya, hapus peserta'));
+
+    expect(screen.queryByDisplayValue('Budi')).toBeNull();
+    expect(screen.getAllByLabelText(/^Nama peserta \d+$/)).toHaveLength(2);
+
+    await fireEvent.press(screen.getByText('Simpan peserta'));
+
+    await waitFor(() => {
+      expect(syncMock).toHaveBeenCalledWith('bill-1', [
+        { id: 'p1', name: 'Andi' },
+        { id: 'p3', name: 'Citra' },
+      ]);
+    });
+    expect(goBack).toHaveBeenCalled();
+  });
+
+  it('menolak penghapusan bila peserta tersisa kurang dari dua', async () => {
+    getParticipantsMock.mockResolvedValue(threeParticipants.slice(0, 2));
+
+    await renderScreen();
+    expect(await screen.findByDisplayValue('Andi')).toBeOnTheScreen();
+
+    await fireEvent.press(screen.getAllByText('Hapus peserta')[0]);
+
+    expect(
+      await screen.findByText(
+        'Minimal dua peserta harus tetap ada. Tambahkan peserta lain sebelum menghapus.',
+      ),
+    ).toBeOnTheScreen();
+    expect(countMock).not.toHaveBeenCalled();
+    expect(screen.queryByText('Hapus peserta?')).toBeNull();
+  });
+
+  it('menghapus peserta baru tanpa memeriksa penugasan', async () => {
+    await renderScreen();
+    expect(await screen.findByDisplayValue('Andi')).toBeOnTheScreen();
+
+    await fireEvent.changeText(screen.getByLabelText('Nama peserta baru'), 'Budi, Citra');
+    await fireEvent.press(screen.getByText('Tambah ke daftar'));
+    countMock.mockClear();
+
+    await fireEvent.press(screen.getAllByText('Hapus peserta')[1]);
+
+    expect(await screen.findByText('Hapus peserta?')).toBeOnTheScreen();
+    expect(countMock).not.toHaveBeenCalled();
+
+    await fireEvent.press(screen.getByText('Ya, hapus peserta'));
+    expect(screen.queryByDisplayValue('Budi')).toBeNull();
   });
 
   it('memuat draf peserta offline', async () => {

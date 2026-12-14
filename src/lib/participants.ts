@@ -42,6 +42,24 @@ export async function getParticipants(billId: string): Promise<Participant[]> {
   }));
 }
 
+export async function getAssignedItemCount(participantId: string): Promise<number> {
+  const client = requireSupabase();
+  const { count, error } = await client
+    .from('item_assignments')
+    .select('participant_id', { count: 'exact', head: true })
+    .eq('participant_id', participantId);
+
+  if (error) {
+    throw new ReceiptServiceError(
+      'ASSIGNMENT_COUNT_FAILED',
+      500,
+      `Jumlah item peserta gagal dimuat. ${error.message}`,
+    );
+  }
+
+  return typeof count === 'number' ? count : 0;
+}
+
 export async function syncParticipants(
   billId: string,
   participants: ParticipantInput[],

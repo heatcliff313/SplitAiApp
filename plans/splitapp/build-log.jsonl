@@ -14,3 +14,5 @@
 {"at":"2026-12-14T02:05:17.014Z","task":"T-07","from":"doing","to":"done","note":"tsc lulus; 83/83 tes; expo-doctor 20/20; bundel Android lulus; koreksi biaya, konfirmasi total, dan reprocess teruji"}
 {"at":"2026-12-14T02:13:56.500Z","task":"T-08","from":"todo","to":"doing","note":"mulai daftar peserta, tambah massal, ubah nama, dan antrean offline"}
 {"at":"2026-12-14T02:15:52.240Z","task":"T-08","from":"doing","to":"done","note":"tsc lulus; 98/98 tes; expo-doctor 20/20; bundel Android lulus; UI peserta + antrean selesai; migrasi 0004 menunggu dijalankan"}
+{"at":"2026-12-14T02:18:38.919Z","task":"T-09","from":"todo","to":"doing","note":"mulai hapus peserta, hitung item terpengaruh, dan jaga minimal dua peserta"}
+{"at":"2026-12-14T02:20:09.591Z","task":"T-09","from":"doing","to":"done","note":"tsc lulus; 103/103 tes; expo-doctor 20/20; bundel Android lulus; hapus peserta + cascade penugasan teruji nyata"}

@@ -1,5 +1,9 @@
 import { requireSupabase } from '../supabase';
-import { getParticipants, syncParticipants } from '../participants';
+import {
+  getAssignedItemCount,
+  getParticipants,
+  syncParticipants,
+} from '../participants';
 
 jest.mock('../supabase', () => ({
   requireSupabase: jest.fn(),
@@ -15,7 +19,11 @@ const rows = [
 const order = jest.fn();
 const eq = jest.fn(() => ({ order }));
 const select = jest.fn(() => ({ eq }));
-const from = jest.fn(() => ({ select }));
+const countEq = jest.fn();
+const countSelect = jest.fn(() => ({ eq: countEq }));
+const from = jest.fn((table: string) =>
+  table === 'item_assignments' ? { select: countSelect } : { select },
+);
 const rpc = jest.fn();
 
 beforeEach(() => {
@@ -23,6 +31,7 @@ beforeEach(() => {
   requireMock.mockReturnValue({ from, rpc } as unknown as ReturnType<typeof requireSupabase>);
   order.mockResolvedValue({ data: rows, error: null });
   rpc.mockResolvedValue({ data: rows, error: null });
+  countEq.mockResolvedValue({ count: 3, error: null });
 });
 
 describe('getParticipants', () => {
@@ -37,6 +46,25 @@ describe('getParticipants', () => {
       { id: 'p1', billId: 'bill-1', name: 'Andi', position: 0 },
       { id: 'p2', billId: 'bill-1', name: 'Budi', position: 1 },
     ]);
+  });
+});
+
+describe('getAssignedItemCount', () => {
+  it('menghitung item yang ditugaskan ke peserta', async () => {
+    const count = await getAssignedItemCount('p1');
+
+    expect(from).toHaveBeenCalledWith('item_assignments');
+    expect(countSelect).toHaveBeenCalledWith('participant_id', {
+      count: 'exact',
+      head: true,
+    });
+    expect(countEq).toHaveBeenCalledWith('participant_id', 'p1');
+    expect(count).toBe(3);
+  });
+
+  it('mengembalikan nol bila tidak ada penugasan', async () => {
+    countEq.mockResolvedValue({ count: null, error: null });
+    await expect(getAssignedItemCount('p1')).resolves.toBe(0);
   });
 });
 

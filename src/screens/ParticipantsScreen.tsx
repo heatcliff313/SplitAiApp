@@ -24,6 +24,7 @@ import {
   clearParticipantDraft,
 } from '../lib/participantDrafts';
 import {
+  getAssignedItemCount,
   getParticipants,
   syncParticipants,
   type ParticipantInput,
@@ -74,9 +75,14 @@ export function ParticipantsScreen({ route, navigation }: ParticipantsScreenProp
   const [saveDetail, setSaveDetail] = useState('');
   const [saveHeading, setSaveHeading] = useState('Peserta gagal disimpan');
   const [queued, setQueued] = useState(false);
+  const [removal, setRemoval] = useState<{ row: RowState; count: number } | null>(null);
+  const [checkingRemoval, setCheckingRemoval] = useState<string | null>(null);
+  const [removalError, setRemovalError] = useState('');
 
   const load = useCallback(async () => {
     setView('loading');
+    setRemoval(null);
+    setRemovalError('');
     try {
       const [detail, participants, draft] = await Promise.all([
         getBillDetail(billId),
@@ -97,6 +103,54 @@ export function ParticipantsScreen({ route, navigation }: ParticipantsScreenProp
   useEffect(() => {
     void load();
   }, [load]);
+
+  const requestRemove = async (row: RowState) => {
+    if (rows.length <= 2) {
+      setFormError('Minimal dua peserta harus tetap ada. Tambahkan peserta lain sebelum menghapus.');
+      setRemoval(null);
+      return;
+    }
+
+    setFormError('');
+    setRemovalError('');
+
+    if (!row.id) {
+      setRemoval({ row, count: 0 });
+      return;
+    }
+
+    setCheckingRemoval(row.key);
+    try {
+      const count = await getAssignedItemCount(row.id);
+      setRemoval({ row, count });
+    } catch (error) {
+      setRemovalError(getErrorMessage(error));
+    } finally {
+      setCheckingRemoval(null);
+    }
+  };
+
+  const confirmRemove = () => {
+    if (!removal) return;
+
+    if (rows.length <= 2) {
+      setFormError('Minimal dua peserta harus tetap ada.');
+      setRemoval(null);
+      return;
+    }
+
+    setRows((current) => current.filter((row) => row.key !== removal.row.key));
+    setRowErrors((current) => {
+      const next = { ...current };
+      delete next[removal.row.key];
+      return next;
+    });
+    setAddMessage({
+      tone: 'info',
+      text: 'Peserta dihapus dari daftar. Tekan Simpan peserta untuk menerapkan perubahan.',
+    });
+    setRemoval(null);
+  };
 
   const updateName = (key: string, name: string) => {
     setRows((current) =>
@@ -327,10 +381,41 @@ export function ParticipantsScreen({ route, navigation }: ParticipantsScreenProp
                 {rowErrors[row.key] ? (
                   <Text style={styles.rowError}>{rowErrors[row.key]}</Text>
                 ) : null}
+                <Button
+                  label="Hapus peserta"
+                  variant="ghost"
+                  loading={checkingRemoval === row.key}
+                  disabled={saving}
+                  onPress={() => void requestRemove(row)}
+                />
               </View>
             ))
           )}
         </Card>
+
+        {removalError ? (
+          <Notice tone="error" title="Tidak dapat memeriksa item" message={removalError} />
+        ) : null}
+
+        {removal ? (
+          <Card title="Hapus peserta?">
+            <Notice
+              tone="warning"
+              title={`Hapus ${removal.row.name || 'peserta'}?`}
+              message={
+                removal.count > 0
+                  ? `${removal.count} item yang ditugaskan akan menjadi belum ditugaskan. Tekan Simpan peserta untuk menerapkan.`
+                  : 'Belum ada item yang ditugaskan. Tekan Simpan peserta untuk menerapkan.'
+              }
+            />
+            <Button label="Ya, hapus peserta" variant="danger" onPress={confirmRemove} />
+            <Button
+              label="Batal"
+              variant="secondary"
+              onPress={() => setRemoval(null)}
+            />
+          </Card>
+        ) : null}
 
         {rows.length < 2 ? (
           <Notice
