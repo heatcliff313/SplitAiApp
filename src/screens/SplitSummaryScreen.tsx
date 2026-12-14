@@ -1,5 +1,12 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
+import {
+  ActivityIndicator,
+  Platform,
+  Pressable,
+  StyleSheet,
+  Text,
+  View,
+} from 'react-native';
 
 import { Badge } from '../components/Badge';
 import { Button } from '../components/Button';
@@ -17,6 +24,7 @@ import { getErrorMessage } from '../lib/errors';
 import { APP_BUILD } from '../lib/env';
 import { formatDateID, formatIDR } from '../lib/format';
 import { getParticipants } from '../lib/participants';
+import { buildShareText } from '../lib/shareText';
 import {
   calculateSplit,
   type SplitParticipantResult,
@@ -184,6 +192,17 @@ export function SplitSummaryScreen({ route, navigation }: SplitSummaryScreenProp
   );
   const totalMismatch =
     split.mode === 'raw' && split.computedTotal !== split.billTotal;
+  const shareText = buildShareText({
+    title: detail.bill.title,
+    billDate: detail.bill.billDate,
+    billTotal: detail.bill.total,
+    participants: split.participants.map((participant) => ({
+      name: participant.name,
+      total: participant.total,
+    })),
+    mode: split.mode,
+    roundingDifference: split.roundingDifference,
+  });
 
   return (
     <Screen>
@@ -276,6 +295,12 @@ export function SplitSummaryScreen({ route, navigation }: SplitSummaryScreenProp
           }
         />
       ))}
+
+      <Card title="Teks rekap">
+        <Text selectable style={styles.shareText} testID="share-text">
+          {shareText}
+        </Text>
+      </Card>
 
       <Text style={styles.footer}>
         Subtotal item {formatIDR(split.subtotal)} · diskon {formatIDR(split.discount)} · layanan{' '}
@@ -479,6 +504,12 @@ const styles = StyleSheet.create({
   itemShare: {
     fontSize: typography.tiny,
     color: colors.textMuted,
+  },
+  shareText: {
+    fontFamily: Platform.OS === 'ios' ? 'Menlo' : 'monospace',
+    fontSize: typography.small,
+    lineHeight: 21,
+    color: colors.text,
   },
   footer: {
     fontSize: typography.tiny,

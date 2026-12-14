@@ -114,6 +114,19 @@ describe('SplitSummaryScreen', () => {
     expect(screen.getAllByText('Rp 105.000').length).toBeGreaterThan(0);
   });
 
+  it('menampilkan pratinjau teks rekap', async () => {
+    await renderScreen();
+    expect(await screen.findByText('Andi')).toBeOnTheScreen();
+
+    expect(screen.getByTestId('share-text')).toHaveTextContent(
+      /Rekap tagihan — Warung/,
+    );
+    expect(screen.getByTestId('share-text')).toHaveTextContent(/Andi: Rp 78\.750/);
+    expect(screen.getByTestId('share-text')).toHaveTextContent(
+      /Dibagi dengan SplitApp\./,
+    );
+  });
+
   it('membuka rincian dasar, diskon, layanan, dan pajak', async () => {
     await renderScreen();
     expect(await screen.findByText('Andi')).toBeOnTheScreen();
@@ -161,6 +174,9 @@ describe('SplitSummaryScreen', () => {
     expect(screen.getAllByText('Rp 79.000').length).toBeGreaterThan(0);
     expect(screen.getAllByText('Rp 26.500').length).toBeGreaterThan(0);
     expect(screen.getByText(/Selisih pembulatan Rp 500/)).toBeOnTheScreen();
+    expect(screen.getByTestId('share-text')).toHaveTextContent(
+      /Nominal: bulat ke atas Rp500/,
+    );
   });
 
   it('mengembalikan mode bila penyimpanan gagal', async () => {
