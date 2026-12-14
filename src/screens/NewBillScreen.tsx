@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { AppState, Image, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, AppState, Image, StyleSheet, Text, View } from 'react-native';
 
 import { Badge } from '../components/Badge';
 import { Button } from '../components/Button';
@@ -7,18 +7,26 @@ import { Card } from '../components/Card';
 import { Notice } from '../components/Notice';
 import { Screen } from '../components/Screen';
 import { SectionTitle } from '../components/SectionTitle';
+import type { ExtractionResponse } from '../lib/bills';
+import { getErrorMessage, isNetworkError } from '../lib/errors';
+import { formatIDR } from '../lib/format';
+import { enqueuePendingUpload } from '../lib/pendingUploads';
 import {
   discardPreparedPhoto,
   prepareReceiptPhoto,
   preparedPhotoExists,
   type PreparedPhoto,
 } from '../lib/receiptImage';
+import { processReceipt, type ReceiptStage } from '../lib/receiptPipeline';
 import {
   pickFromCamera,
   pickFromLibrary,
   type PhotoSource,
 } from '../lib/receiptPicker';
+import { ensureAnonymousSession } from '../lib/supabase';
 import { colors, radii, spacing, typography } from '../theme';
+
+type Stage = 'idle' | ReceiptStage | 'done' | 'queued' | 'error';
 
 type Issue = {
   title: string;
@@ -26,12 +34,22 @@ type Issue = {
   retry: PhotoSource | 'gallery';
 };
 
+const PROGRESS_STEPS: Array<{ key: ReceiptStage; label: string }> = [
+  { key: 'uploading', label: 'Unggah foto struk' },
+  { key: 'reading', label: 'Baca dengan AI' },
+  { key: 'saving', label: 'Simpan hasil' },
+];
+
 export function NewBillScreen() {
   const [photo, setPhoto] = useState<PreparedPhoto | null>(null);
   const [busy, setBusy] = useState<PhotoSource | null>(null);
   const [preparing, setPreparing] = useState(false);
   const [issue, setIssue] = useState<Issue | null>(null);
+  const [stage, setStage] = useState<Stage>('idle');
+  const [result, setResult] = useState<ExtractionResponse | null>(null);
+  const [errorMessage, setErrorMessage] = useState('');
   const photoRef = useRef<PreparedPhoto | null>(null);
+  const billIdRef = useRef<string | null>(null);
 
   useEffect(() => {
     photoRef.current = photo;
@@ -58,72 +76,144 @@ export function NewBillScreen() {
     return () => subscription.remove();
   }, []);
 
-  const pick = useCallback(async (source: PhotoSource) => {
-    setIssue(null);
-    setBusy(source);
+  const processing = stage === 'uploading' || stage === 'reading' || stage === 'saving';
 
-    const outcome = source === 'camera' ? await pickFromCamera() : await pickFromLibrary();
-    setBusy(null);
+  const resetFlow = () => {
+    billIdRef.current = null;
+    setResult(null);
+    setStage('idle');
+    setErrorMessage('');
+  };
 
-    if (outcome.status === 'cancelled') {
-      return;
-    }
+  const pick = useCallback(
+    async (source: PhotoSource) => {
+      if (processing || preparing) return;
 
-    if (outcome.status === 'permission-denied') {
-      if (outcome.source === 'camera') {
-        setIssue({
-          title: 'Izin kamera diperlukan',
-          message:
-            'Kamera tidak dapat dibuka tanpa izin. Anda tetap bisa memilih foto struk dari galeri.',
-          retry: 'gallery',
-        });
-      } else {
-        setIssue({
-          title: 'Izin galeri diperlukan',
-          message:
-            'Akses galeri ditolak. Aktifkan izin foto di pengaturan perangkat, lalu coba lagi.',
-          retry: 'library',
-        });
+      setIssue(null);
+      if (stage !== 'idle') resetFlow();
+      setBusy(source);
+
+      const outcome = source === 'camera' ? await pickFromCamera() : await pickFromLibrary();
+      setBusy(null);
+
+      if (outcome.status === 'cancelled') return;
+
+      if (outcome.status === 'permission-denied') {
+        if (outcome.source === 'camera') {
+          setIssue({
+            title: 'Izin kamera diperlukan',
+            message:
+              'Kamera tidak dapat dibuka tanpa izin. Anda tetap bisa memilih foto struk dari galeri.',
+            retry: 'gallery',
+          });
+        } else {
+          setIssue({
+            title: 'Izin galeri diperlukan',
+            message:
+              'Akses galeri ditolak. Aktifkan izin foto di pengaturan perangkat, lalu coba lagi.',
+            retry: 'library',
+          });
+        }
+        return;
       }
-      return;
-    }
 
-    if (outcome.status === 'error') {
-      setIssue({
-        title: 'Foto tidak dapat dibuka',
-        message: outcome.message,
-        retry: outcome.source,
-      });
-      return;
-    }
+      if (outcome.status === 'error') {
+        setIssue({
+          title: 'Foto tidak dapat dibuka',
+          message: outcome.message,
+          retry: outcome.source,
+        });
+        return;
+      }
 
-    setPreparing(true);
-    const prepared = await prepareReceiptPhoto(outcome.photo);
-    setPreparing(false);
+      setPreparing(true);
+      const prepared = await prepareReceiptPhoto(outcome.photo);
+      setPreparing(false);
 
-    if (photoRef.current) {
-      await discardPreparedPhoto(photoRef.current.uri);
-    }
-    setPhoto(prepared);
-  }, []);
+      if (photoRef.current) {
+        await discardPreparedPhoto(photoRef.current.uri);
+      }
+      setPhoto(prepared);
+    },
+    [preparing, processing, stage],
+  );
 
   const removePhoto = async () => {
+    if (processing) return;
     if (photo) {
       await discardPreparedPhoto(photo.uri);
     }
     setPhoto(null);
     setIssue(null);
+    resetFlow();
   };
 
-  const retry = () => {
+  const retryPick = () => {
     if (!issue) return;
     void pick(issue.retry === 'gallery' ? 'library' : issue.retry);
   };
 
-  const loading = preparing || busy !== null;
+  const startExtraction = async () => {
+    if (!photo || processing) return;
+
+    setErrorMessage('');
+    setResult(null);
+    setStage('uploading');
+
+    try {
+      const session = await ensureAnonymousSession();
+      if (!session.ready) {
+        throw new Error('Sesi perangkat belum siap. Periksa koneksi lalu coba lagi.');
+      }
+
+      const receipt = await processReceipt({
+        userId: session.userId,
+        billId: billIdRef.current,
+        photoUri: photo.uri,
+        onBillCreated: (billId) => {
+          billIdRef.current = billId;
+        },
+        onStage: setStage,
+      });
+
+      setResult(receipt.response);
+      setStage('done');
+    } catch (error) {
+      const message = getErrorMessage(error);
+
+      if (isNetworkError(error) && billIdRef.current) {
+        try {
+          await enqueuePendingUpload({ billId: billIdRef.current, photoUri: photo.uri });
+          setStage('queued');
+          setErrorMessage(
+            'Koneksi terputus. Pekerjaan disimpan dan akan dilanjutkan saat aplikasi kembali online.',
+          );
+        } catch {
+          setStage('error');
+          setErrorMessage(message);
+        }
+      } else {
+        setStage('error');
+        setErrorMessage(message);
+      }
+    }
+  };
+
+  const startAnother = async () => {
+    if (photo) {
+      await discardPreparedPhoto(photo.uri);
+    }
+    setPhoto(null);
+    setIssue(null);
+    resetFlow();
+  };
+
+  const loading = preparing || busy !== null || processing;
   const sizeLabel = photo?.fileSize
     ? `${Math.max(1, Math.round(photo.fileSize / 1024))} KB`
     : null;
+  const currentStep = PROGRESS_STEPS.findIndex((step) => step.key === stage);
+  const uncertainCount = result?.meta?.uncertainCount ?? 0;
 
   return (
     <Screen>
@@ -157,17 +247,27 @@ export function NewBillScreen() {
             <Button
               label="Ganti foto"
               variant="secondary"
-              loading={loading}
+              disabled={processing}
+              loading={preparing}
               onPress={() => void pick(photo.source)}
               style={styles.actionButton}
             />
             <Button
               label="Hapus foto"
               variant="ghost"
+              disabled={processing}
               onPress={() => void removePhoto()}
               style={styles.actionButton}
             />
           </View>
+          {stage === 'idle' ? (
+            <Button
+              label="Baca struk"
+              onPress={() => void startExtraction()}
+              disabled={preparing}
+              accessibilityHint="Mengunggah foto lalu membaca item dengan AI."
+            />
+          ) : null}
         </Card>
       ) : (
         <Card title="Pilih sumber foto">
@@ -200,22 +300,98 @@ export function NewBillScreen() {
         />
       ) : null}
 
+      {processing ? (
+        <Card title="Membaca struk">
+          {PROGRESS_STEPS.map((step, index) => {
+            const state =
+              index < currentStep ? 'selesai' : index === currentStep ? 'berjalan' : 'menunggu';
+            return (
+              <View
+                key={step.key}
+                style={styles.progressRow}
+                accessibilityLabel={`${step.label}: ${state}`}
+              >
+                <View style={styles.progressDot}>
+                  {index < currentStep ? (
+                    <Text style={styles.progressCheck}>✓</Text>
+                  ) : index === currentStep ? (
+                    <ActivityIndicator size="small" color={colors.primary} />
+                  ) : (
+                    <Text style={styles.progressIdle}>·</Text>
+                  )}
+                </View>
+                <Text
+                  style={[
+                    styles.progressLabel,
+                    index === currentStep ? styles.progressLabelActive : null,
+                  ]}
+                >
+                  {step.label}
+                </Text>
+              </View>
+            );
+          })}
+          <Text style={styles.helper}>
+            Jangan menutup aplikasi. Bila koneksi terputus, pekerjaan disimpan dan dicoba lagi.
+          </Text>
+        </Card>
+      ) : null}
+
+      {stage === 'done' && result ? (
+        <Card title="Hasil tersimpan">
+          <Notice
+            tone="success"
+            title="Bacaan struk selesai"
+            message={`${result.extraction.items.length} item dengan total ${formatIDR(
+              result.extraction.total,
+            )} sudah disimpan sebagai draf.`}
+          />
+          {uncertainCount > 0 ? (
+            <Notice
+              tone="warning"
+              title="Perlu diperiksa"
+              message={`${uncertainCount} angka ditandai meragukan. Periksa sebelum membagikan tagihan.`}
+            />
+          ) : null}
+          <Text style={styles.helper}>
+            Pemeriksaan item dan penentuan pemesan dilakukan pada tahap berikutnya.
+          </Text>
+          <Button
+            label="Unggah struk lain"
+            variant="secondary"
+            onPress={() => void startAnother()}
+          />
+        </Card>
+      ) : null}
+
+      {stage === 'queued' ? (
+        <Card title="Menunggu koneksi">
+          <Notice tone="warning" title="Pekerjaan disimpan" message={errorMessage} />
+          <Button
+            label="Proses sekarang"
+            variant="secondary"
+            onPress={() => void startExtraction()}
+          />
+        </Card>
+      ) : null}
+
+      {stage === 'error' ? (
+        <Card title="Belum berhasil">
+          <Notice tone="error" title="Gagal membaca struk" message={errorMessage} />
+          <Button label="Coba lagi" variant="secondary" onPress={() => void startExtraction()} />
+        </Card>
+      ) : null}
+
       {issue ? (
         <View style={styles.issue}>
           <Notice tone="warning" title={issue.title} message={issue.message} />
           <Button
             label={issue.retry === 'gallery' ? 'Buka galeri' : 'Coba lagi'}
             variant="secondary"
-            onPress={retry}
+            onPress={retryPick}
           />
         </View>
       ) : null}
-
-      <Notice
-        tone="info"
-        title="Tanpa jaringan"
-        message="Foto disiapkan di perangkat. Pembacaan struk menunggu koneksi dan dapat dicoba lagi tanpa memilih ulang foto."
-      />
     </Screen>
   );
 }
@@ -257,5 +433,36 @@ const styles = StyleSheet.create({
   },
   issue: {
     gap: spacing.sm,
+  },
+  progressRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.md,
+    minHeight: 32,
+  },
+  progressDot: {
+    width: 28,
+    height: 28,
+    borderRadius: 14,
+    backgroundColor: colors.surfaceMuted,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  progressCheck: {
+    color: colors.success,
+    fontWeight: '800',
+  },
+  progressIdle: {
+    color: colors.textMuted,
+    fontWeight: '800',
+  },
+  progressLabel: {
+    flex: 1,
+    fontSize: typography.small,
+    color: colors.textMuted,
+  },
+  progressLabelActive: {
+    color: colors.text,
+    fontWeight: '700',
   },
 });

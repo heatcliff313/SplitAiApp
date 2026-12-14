@@ -8,6 +8,9 @@ import {
   prepareReceiptPhoto,
   preparedPhotoExists,
 } from '../../lib/receiptImage';
+import { processReceipt, type ReceiptResult } from '../../lib/receiptPipeline';
+import { enqueuePendingUpload } from '../../lib/pendingUploads';
+import { ensureAnonymousSession } from '../../lib/supabase';
 
 jest.mock('../../lib/receiptPicker', () => ({
   pickFromCamera: jest.fn(),
@@ -20,11 +23,26 @@ jest.mock('../../lib/receiptImage', () => ({
   preparedPhotoExists: jest.fn(),
 }));
 
+jest.mock('../../lib/receiptPipeline', () => ({
+  processReceipt: jest.fn(),
+}));
+
+jest.mock('../../lib/pendingUploads', () => ({
+  enqueuePendingUpload: jest.fn(),
+}));
+
+jest.mock('../../lib/supabase', () => ({
+  ensureAnonymousSession: jest.fn(),
+}));
+
 const cameraMock = pickFromCamera as jest.MockedFunction<typeof pickFromCamera>;
 const libraryMock = pickFromLibrary as jest.MockedFunction<typeof pickFromLibrary>;
 const prepareMock = prepareReceiptPhoto as jest.MockedFunction<typeof prepareReceiptPhoto>;
 const discardMock = discardPreparedPhoto as jest.MockedFunction<typeof discardPreparedPhoto>;
 const existsMock = preparedPhotoExists as jest.MockedFunction<typeof preparedPhotoExists>;
+const processMock = processReceipt as jest.MockedFunction<typeof processReceipt>;
+const enqueueMock = enqueuePendingUpload as jest.MockedFunction<typeof enqueuePendingUpload>;
+const sessionMock = ensureAnonymousSession as jest.MockedFunction<typeof ensureAnonymousSession>;
 
 const photo = {
   uri: 'file:///tmp/struk.jpg',
@@ -33,6 +51,31 @@ const photo = {
   fileName: 'struk.jpg',
   mimeType: 'image/jpeg',
   source: 'camera' as const,
+};
+
+const prepared = {
+  ...photo,
+  fileSize: 480_000,
+  warning: null,
+};
+
+const receiptResult: ReceiptResult = {
+  billId: 'bill-1',
+  response: {
+    extraction: {
+      title: 'Warung Sederhana',
+      billDate: '2026-12-10',
+      items: [
+        { name: 'Nasi Goreng', qty: 2, unitPrice: 25000, uncertain: false },
+        { name: 'Es Teh', qty: 1, unitPrice: 5000, uncertain: true },
+      ],
+      discount: 0,
+      serviceCharge: 0,
+      tax: 0,
+      total: 55000,
+    },
+    meta: { model: 'deepseek-flash', durationMs: 1200, uncertainCount: 1 },
+  },
 };
 
 const metrics = {
@@ -57,6 +100,15 @@ beforeEach(() => {
   }));
   discardMock.mockResolvedValue();
   existsMock.mockResolvedValue(true);
+  sessionMock.mockResolvedValue({ ready: true, userId: 'user-1' });
+  processMock.mockResolvedValue(receiptResult);
+  enqueueMock.mockResolvedValue({
+    id: 'pending-1',
+    billId: 'bill-queue',
+    photoUri: photo.uri,
+    createdAt: '2026-12-14T00:00:00.000Z',
+    attempts: 0,
+  });
 });
 
 describe('NewBillScreen', () => {
@@ -101,7 +153,7 @@ describe('NewBillScreen', () => {
   it('menampilkan peringatan foto tanpa memblokir', async () => {
     cameraMock.mockResolvedValue({ status: 'picked', photo });
     prepareMock.mockResolvedValue({
-      ...photo,
+      ...prepared,
       fileSize: 100_000,
       warning: 'Foto mungkin gelap atau kurang tajam. Periksa hasilnya; Anda tetap bisa melanjutkan.',
     });
@@ -112,6 +164,42 @@ describe('NewBillScreen', () => {
     expect(await screen.findByText('Periksa foto')).toBeOnTheScreen();
     expect(screen.getByText(/Foto mungkin gelap/)).toBeOnTheScreen();
     expect(screen.getByTestId('preview-image')).toBeOnTheScreen();
+  });
+
+  it('membaca struk dan menyimpan hasil', async () => {
+    cameraMock.mockResolvedValue({ status: 'picked', photo });
+
+    await renderScreen();
+    await fireEvent.press(screen.getByText('Ambil dengan kamera'));
+    expect(await screen.findByTestId('preview-image')).toBeOnTheScreen();
+
+    await fireEvent.press(screen.getByText('Baca struk'));
+
+    expect(await screen.findByText('Hasil tersimpan')).toBeOnTheScreen();
+    expect(screen.getByText(/2 item dengan total Rp 55.000/)).toBeOnTheScreen();
+    expect(processMock).toHaveBeenCalledWith(
+      expect.objectContaining({ userId: 'user-1', photoUri: photo.uri }),
+    );
+  });
+
+  it('menyimpan antrean saat koneksi terputus', async () => {
+    cameraMock.mockResolvedValue({ status: 'picked', photo });
+    processMock.mockImplementationOnce(async (options) => {
+      options.onBillCreated?.('bill-queue');
+      throw new Error('Network request failed');
+    });
+
+    await renderScreen();
+    await fireEvent.press(screen.getByText('Ambil dengan kamera'));
+    expect(await screen.findByTestId('preview-image')).toBeOnTheScreen();
+
+    await fireEvent.press(screen.getByText('Baca struk'));
+
+    expect(await screen.findByText('Menunggu koneksi')).toBeOnTheScreen();
+    expect(enqueueMock).toHaveBeenCalledWith({
+      billId: 'bill-queue',
+      photoUri: photo.uri,
+    });
   });
 
   it('menghapus pratinjau tanpa galat', async () => {
@@ -132,16 +220,12 @@ describe('NewBillScreen', () => {
     cameraMock.mockResolvedValue({ status: 'picked', photo });
     prepareMock
       .mockResolvedValueOnce({
-        ...photo,
+        ...prepared,
         uri: 'file:///cache/pertama.jpg',
-        fileSize: 400_000,
-        warning: null,
       })
       .mockResolvedValueOnce({
-        ...photo,
+        ...prepared,
         uri: 'file:///cache/kedua.jpg',
-        fileSize: 420_000,
-        warning: null,
       });
 
     await renderScreen();

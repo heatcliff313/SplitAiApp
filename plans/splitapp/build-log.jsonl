@@ -4,3 +4,5 @@
 {"at":"2026-12-10T08:54:26.436Z","task":"T-02","from":"doing","to":"done","note":"tsc lulus; 27/27 tes; expo-doctor 20/20; bundel Android lulus; kompresi, metadata, peringatan foto selesai; uji perangkat menunggu"}
 {"at":"2026-12-10T09:01:58.423Z","task":"T-03","from":"todo","to":"doing","note":"mulai layanan ekstraksi struk DeepSeek"}
 {"at":"2026-12-10T09:05:18.400Z","task":"T-03","from":"doing","to":"done","note":"deno check lulus; 14/14 tes edge lulus; tsc lulus; 27/27 tes app; expo-doctor 20/20; deploy dan uji DeepSeek menunggu kunci"}
+{"at":"2026-12-14T01:17:17.293Z","task":"T-04","from":"todo","to":"doing","note":"mulai unggah, panggil AI, progres, antrean offline"}
+{"at":"2026-12-14T01:21:16.849Z","task":"T-04","from":"doing","to":"done","note":"tsc lulus; 40/40 tes; expo-doctor 20/20; bundel Android lulus; E2E unggah+DeepSeek nyata lulus; simpan RPC menunggu migrasi 0003"}

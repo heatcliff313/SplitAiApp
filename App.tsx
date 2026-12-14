@@ -1,8 +1,11 @@
+import { useEffect } from 'react';
+import { AppState } from 'react-native';
 import { DefaultTheme, NavigationContainer, type Theme } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
+import { processPendingUploads } from './src/lib/pendingUploads';
 import type { RootStackParamList } from './src/navigation/types';
 import { HomeScreen } from './src/screens/HomeScreen';
 import { NewBillScreen } from './src/screens/NewBillScreen';
@@ -23,6 +26,18 @@ const navigationTheme: Theme = {
 };
 
 export default function App() {
+  useEffect(() => {
+    const run = () => {
+      void processPendingUploads();
+    };
+
+    run();
+    const subscription = AppState.addEventListener('change', (state) => {
+      if (state === 'active') run();
+    });
+    return () => subscription.remove();
+  }, []);
+
   return (
     <SafeAreaProvider>
       <NavigationContainer theme={navigationTheme}>

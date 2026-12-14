@@ -34,26 +34,50 @@ export type SessionBootstrap =
   | { ready: true; userId: string }
   | { ready: false; reason: 'unconfigured' };
 
+let sessionBootstrap: Promise<SessionBootstrap> | null = null;
+
 /**
  * Membuat sesi anonim bila belum ada. Tidak ada layar registrasi:
  * perangkat langsung mendapat identitas yang dipakai aturan akses baris.
+ *
+ * Panggilan bersamaan (mis. layar utama dan antrean unggahan) berbagi satu
+ * proses agar tidak membuat dua pengguna anonim.
  */
-export async function ensureAnonymousSession(): Promise<SessionBootstrap> {
-  if (!supabase) return { ready: false, reason: 'unconfigured' };
-
-  const { data, error } = await supabase.auth.getSession();
-  if (error) throw error;
-
-  if (data.session) {
-    return { ready: true, userId: data.session.user.id };
+export function ensureAnonymousSession(): Promise<SessionBootstrap> {
+  const client = supabase;
+  if (!client) {
+    return Promise.resolve({ ready: false, reason: 'unconfigured' });
   }
 
-  const { data: signedIn, error: signInError } = await supabase.auth.signInAnonymously();
-  if (signInError) throw signInError;
+  if (!sessionBootstrap) {
+    const task = (async (): Promise<SessionBootstrap> => {
+      const { data, error } = await client.auth.getSession();
+      if (error) throw error;
 
-  const userId = signedIn.user?.id;
-  if (!userId) {
-    throw new Error('Sesi anonim tidak mengembalikan identitas pengguna.');
+      if (data.session) {
+        return { ready: true, userId: data.session.user.id };
+      }
+
+      const { data: signedIn, error: signInError } = await client.auth.signInAnonymously();
+      if (signInError) throw signInError;
+
+      const userId = signedIn.user?.id;
+      if (!userId) {
+        throw new Error('Sesi anonim tidak mengembalikan identitas pengguna.');
+      }
+      return { ready: true, userId };
+    })();
+
+    sessionBootstrap = task;
+    task.then(
+      () => {
+        if (sessionBootstrap === task) sessionBootstrap = null;
+      },
+      () => {
+        if (sessionBootstrap === task) sessionBootstrap = null;
+      },
+    );
   }
-  return { ready: true, userId };
+
+  return sessionBootstrap;
 }
