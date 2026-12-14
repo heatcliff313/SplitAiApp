@@ -154,7 +154,7 @@
         "npm test",
         "npx expo-doctor"
       ],
-      "status": "todo",
+      "status": "done",
       "dependsOn": [
         "T-07",
         "T-09"
