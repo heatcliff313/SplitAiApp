@@ -8,12 +8,20 @@ import { Notice } from '../components/Notice';
 import { Screen } from '../components/Screen';
 import { SectionTitle } from '../components/SectionTitle';
 import { getItemAssignments } from '../lib/assignments';
-import { getBillDetail, type BillDetail } from '../lib/bills';
+import {
+  getBillDetail,
+  updateRoundingMode,
+  type BillDetail,
+} from '../lib/bills';
 import { getErrorMessage } from '../lib/errors';
 import { APP_BUILD } from '../lib/env';
 import { formatDateID, formatIDR } from '../lib/format';
 import { getParticipants } from '../lib/participants';
-import { calculateSplit, type SplitParticipantResult } from '../lib/split';
+import {
+  calculateSplit,
+  type SplitParticipantResult,
+  type SplitRoundingMode,
+} from '../lib/split';
 import type { Participant } from '../lib/types';
 import { colors, radii, spacing, typography } from '../theme';
 
@@ -35,6 +43,9 @@ export function SplitSummaryScreen({ route, navigation }: SplitSummaryScreenProp
   const [assignments, setAssignments] = useState<Record<string, string[]>>({});
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const [loadError, setLoadError] = useState('');
+  const [roundingMode, setRoundingMode] = useState<SplitRoundingMode>('raw');
+  const [savingMode, setSavingMode] = useState(false);
+  const [modeError, setModeError] = useState('');
 
   const load = useCallback(async () => {
     setView('loading');
@@ -47,6 +58,7 @@ export function SplitSummaryScreen({ route, navigation }: SplitSummaryScreenProp
       setDetail(billDetail);
       setParticipants(participantList);
       setAssignments(assignmentMap);
+      setRoundingMode(billDetail.bill.roundingMode);
       setView('ready');
     } catch (error) {
       setLoadError(getErrorMessage(error));
@@ -80,9 +92,27 @@ export function SplitSummaryScreen({ route, navigation }: SplitSummaryScreenProp
       serviceCharge: detail.bill.serviceCharge,
       tax: detail.bill.tax,
       billTotal: detail.bill.total,
-      roundingMode: detail.bill.roundingMode,
+      roundingMode,
     });
-  }, [assignments, detail, participants, unassignedItems.length]);
+  }, [assignments, detail, participants, roundingMode, unassignedItems.length]);
+
+  const changeRoundingMode = async (next: SplitRoundingMode) => {
+    if (next === roundingMode || savingMode) return;
+
+    const previous = roundingMode;
+    setRoundingMode(next);
+    setSavingMode(true);
+    setModeError('');
+
+    try {
+      await updateRoundingMode(billId, next);
+    } catch (error) {
+      setRoundingMode(previous);
+      setModeError(getErrorMessage(error));
+    } finally {
+      setSavingMode(false);
+    }
+  };
 
   if (view === 'loading') {
     return (
@@ -179,6 +209,39 @@ export function SplitSummaryScreen({ route, navigation }: SplitSummaryScreenProp
         </View>
       </Card>
 
+      <Card title="Tampilan nominal">
+        <View style={styles.modeRow}>
+          <Button
+            label="Apa adanya"
+            variant={roundingMode === 'raw' ? 'primary' : 'secondary'}
+            disabled={savingMode}
+            onPress={() => void changeRoundingMode('raw')}
+            style={styles.modeButton}
+          />
+          <Button
+            label="Bulat Rp500"
+            variant={roundingMode === 'round' ? 'primary' : 'secondary'}
+            disabled={savingMode}
+            onPress={() => void changeRoundingMode('round')}
+            style={styles.modeButton}
+          />
+        </View>
+        <Text style={styles.helper}>
+          Mode bulat membulatkan total tiap peserta ke atas ke kelipatan Rp500.
+        </Text>
+        {savingMode ? <Text style={styles.helper}>Menyimpan pilihan...</Text> : null}
+        {modeError ? (
+          <Notice tone="error" title="Mode gagal disimpan" message={modeError} />
+        ) : null}
+        {split.mode === 'round' ? (
+          <Notice
+            tone="info"
+            title="Pembulatan"
+            message={`Selisih pembulatan ${formatIDR(split.roundingDifference)}.`}
+          />
+        ) : null}
+      </Card>
+
       {reconciliation !== 0 ? (
         <Notice
           tone="info"
@@ -213,16 +276,6 @@ export function SplitSummaryScreen({ route, navigation }: SplitSummaryScreenProp
           }
         />
       ))}
-
-      {split.mode === 'round' ? (
-        <Notice
-          tone="info"
-          title="Pembulatan"
-          message={`Total dibulatkan ke atas ke kelipatan Rp500. Selisih pembulatan ${formatIDR(
-            split.roundingDifference,
-          )}.`}
-        />
-      ) : null}
 
       <Text style={styles.footer}>
         Subtotal item {formatIDR(split.subtotal)} · diskon {formatIDR(split.discount)} · layanan{' '}
@@ -349,6 +402,13 @@ const styles = StyleSheet.create({
     fontSize: typography.subheading,
     fontWeight: '800',
     color: colors.text,
+  },
+  modeRow: {
+    flexDirection: 'row',
+    gap: spacing.sm,
+  },
+  modeButton: {
+    flex: 1,
   },
   participantHeader: {
     flexDirection: 'row',

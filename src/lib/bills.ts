@@ -315,6 +315,27 @@ export async function updateBillItems(
   await saveBillPayload(billId, payload, 'Perubahan item gagal disimpan.');
 }
 
+export async function updateRoundingMode(
+  billId: string,
+  mode: Bill['roundingMode'],
+): Promise<void> {
+  const client = requireSupabase();
+  const { data, error } = await client
+    .from('bills')
+    .update({ rounding_mode: mode })
+    .eq('id', billId)
+    .select('id')
+    .single();
+
+  if (error || !data) {
+    throw new ReceiptServiceError(
+      'ROUNDING_SAVE_FAILED',
+      500,
+      `Pilihan pembulatan gagal disimpan.${error?.message ? ` ${error.message}` : ''}`,
+    );
+  }
+}
+
 export async function updateBillCharges(
   billId: string,
   charges: BillCharges,

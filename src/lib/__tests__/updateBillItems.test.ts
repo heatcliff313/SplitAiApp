@@ -1,5 +1,9 @@
 import { requireSupabase } from '../supabase';
-import { updateBillCharges, updateBillItems } from '../bills';
+import {
+  updateBillCharges,
+  updateBillItems,
+  updateRoundingMode,
+} from '../bills';
 import type { Bill } from '../types';
 
 jest.mock('../supabase', () => ({
@@ -112,6 +116,13 @@ describe('updateBillCharges', () => {
     expect(eq).toHaveBeenCalledWith('id', 'bill-1');
     expect(select).toHaveBeenCalledWith('id');
     expect(single).toHaveBeenCalled();
+  });
+
+  it('menyimpan mode pembulatan pada tagihan', async () => {
+    await updateRoundingMode('bill-1', 'round');
+
+    expect(update).toHaveBeenCalledWith({ rounding_mode: 'round' });
+    expect(eq).toHaveBeenCalledWith('id', 'bill-1');
   });
 
   it('melempar galat bila baris tidak dapat diperbarui', async () => {

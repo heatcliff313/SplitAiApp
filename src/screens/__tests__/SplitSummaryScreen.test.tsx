@@ -1,13 +1,18 @@
-import { fireEvent, render, screen } from '@testing-library/react-native';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { SplitSummaryScreen } from '../SplitSummaryScreen';
-import { getBillDetail, type BillDetail } from '../../lib/bills';
+import {
+  getBillDetail,
+  updateRoundingMode,
+  type BillDetail,
+} from '../../lib/bills';
 import { getParticipants } from '../../lib/participants';
 import { getItemAssignments } from '../../lib/assignments';
 
 jest.mock('../../lib/bills', () => ({
   getBillDetail: jest.fn(),
+  updateRoundingMode: jest.fn(),
 }));
 
 jest.mock('../../lib/participants', () => ({
@@ -19,6 +24,7 @@ jest.mock('../../lib/assignments', () => ({
 }));
 
 const getDetailMock = getBillDetail as jest.MockedFunction<typeof getBillDetail>;
+const updateModeMock = updateRoundingMode as jest.MockedFunction<typeof updateRoundingMode>;
 const getParticipantsMock = getParticipants as jest.MockedFunction<typeof getParticipants>;
 const getAssignmentsMock = getItemAssignments as jest.MockedFunction<typeof getItemAssignments>;
 
@@ -90,6 +96,7 @@ beforeEach(() => {
   jest.clearAllMocks();
   getDetailMock.mockResolvedValue(detail);
   getParticipantsMock.mockResolvedValue(participants);
+  updateModeMock.mockResolvedValue();
   getAssignmentsMock.mockResolvedValue({
     'item-1': ['p1'],
     'item-2': ['p2'],
@@ -140,6 +147,31 @@ describe('SplitSummaryScreen', () => {
     await fireEvent.press(screen.getByText('Tambah peserta'));
 
     expect(navigate).toHaveBeenCalledWith('Participants', { billId: 'bill-1' });
+  });
+
+  it('mengubah ke nominal bulat dan menyimpan mode', async () => {
+    await renderScreen();
+    expect(await screen.findByText('Andi')).toBeOnTheScreen();
+
+    await fireEvent.press(screen.getByText('Bulat Rp500'));
+
+    await waitFor(() => {
+      expect(updateModeMock).toHaveBeenCalledWith('bill-1', 'round');
+    });
+    expect(screen.getAllByText('Rp 79.000').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('Rp 26.500').length).toBeGreaterThan(0);
+    expect(screen.getByText(/Selisih pembulatan Rp 500/)).toBeOnTheScreen();
+  });
+
+  it('mengembalikan mode bila penyimpanan gagal', async () => {
+    updateModeMock.mockRejectedValue(new Error('Jaringan terputus'));
+    await renderScreen();
+    expect(await screen.findByText('Andi')).toBeOnTheScreen();
+
+    await fireEvent.press(screen.getByText('Bulat Rp500'));
+
+    expect(await screen.findByText('Mode gagal disimpan')).toBeOnTheScreen();
+    expect(screen.getAllByText('Rp 78.750').length).toBeGreaterThan(0);
   });
 
   it('menjelaskan penyesuaian total manual', async () => {
