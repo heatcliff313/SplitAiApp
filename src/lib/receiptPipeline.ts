@@ -34,3 +34,19 @@ export async function processReceipt(options: {
 
   return { billId, response };
 }
+
+/**
+ * Mengunggah foto baru dan meminta bacaan ulang tanpa menyentuh item lama.
+ * Item baru baru disimpan setelah pengguna menyetujui hasilnya.
+ */
+export async function extractReceiptForBill(options: {
+  userId: string;
+  billId: string;
+  photoUri: string;
+  onStage?: (stage: 'uploading' | 'reading') => void;
+}): Promise<ExtractionResponse> {
+  options.onStage?.('uploading');
+  await uploadReceipt(options.userId, options.billId, options.photoUri);
+  options.onStage?.('reading');
+  return requestExtraction(options.billId);
+}

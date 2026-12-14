@@ -1,5 +1,5 @@
 import { requireSupabase } from '../supabase';
-import { updateBillItems } from '../bills';
+import { updateBillCharges, updateBillItems } from '../bills';
 import type { Bill } from '../types';
 
 jest.mock('../supabase', () => ({
@@ -78,5 +78,52 @@ describe('updateBillItems', () => {
         { name: 'Nasi Goreng', qty: 2, unitPrice: 25000 },
       ]),
     ).rejects.toThrow(/migrasi 0003/);
+  });
+});
+
+describe('updateBillCharges', () => {
+  const single = jest.fn();
+  const select = jest.fn(() => ({ single }));
+  const eq = jest.fn(() => ({ select }));
+  const update = jest.fn(() => ({ eq }));
+  const from = jest.fn(() => ({ update }));
+
+  beforeEach(() => {
+    jest.clearAllMocks();
+    requireMock.mockReturnValue({ from } as unknown as ReturnType<typeof requireSupabase>);
+    single.mockResolvedValue({ data: { id: 'bill-1' }, error: null });
+  });
+
+  it('memperbarui diskon, layanan, pajak, dan total', async () => {
+    await updateBillCharges('bill-1', {
+      discount: 5000,
+      serviceCharge: 4750,
+      tax: 9975,
+      total: 109725,
+    });
+
+    expect(from).toHaveBeenCalledWith('bills');
+    expect(update).toHaveBeenCalledWith({
+      discount: 5000,
+      service_charge: 4750,
+      tax: 9975,
+      total: 109725,
+    });
+    expect(eq).toHaveBeenCalledWith('id', 'bill-1');
+    expect(select).toHaveBeenCalledWith('id');
+    expect(single).toHaveBeenCalled();
+  });
+
+  it('melempar galat bila baris tidak dapat diperbarui', async () => {
+    single.mockResolvedValue({ data: null, error: { message: 'ditolak' } });
+
+    await expect(
+      updateBillCharges('bill-1', {
+        discount: 0,
+        serviceCharge: 0,
+        tax: 0,
+        total: 0,
+      }),
+    ).rejects.toThrow(/Biaya tagihan gagal disimpan/);
   });
 });

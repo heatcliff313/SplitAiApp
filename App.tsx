@@ -8,12 +8,15 @@ import {
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
+import { processChargeDrafts } from './src/lib/chargeDrafts';
 import { processItemDrafts } from './src/lib/itemDrafts';
 import { processPendingUploads } from './src/lib/pendingUploads';
 import type { RootStackParamList } from './src/navigation/types';
 import { BillReviewScreen } from './src/screens/BillReviewScreen';
+import { EditChargesScreen } from './src/screens/EditChargesScreen';
 import { EditItemsScreen } from './src/screens/EditItemsScreen';
 import { HomeScreen } from './src/screens/HomeScreen';
+import { ReprocessScreen } from './src/screens/ReprocessScreen';
 import { NewBillScreen } from './src/screens/NewBillScreen';
 import { colors } from './src/theme';
 
@@ -41,12 +44,13 @@ const navigationTheme: Theme = {
 
 export default function App() {
   useEffect(() => {
-    const run = () => {
-      void processPendingUploads();
-      void processItemDrafts();
+    const run = async () => {
+      await processPendingUploads();
+      await processItemDrafts();
+      await processChargeDrafts();
     };
 
-    run();
+    void run();
     const subscription = AppState.addEventListener('change', (state) => {
       if (state === 'active') run();
     });
@@ -80,6 +84,16 @@ export default function App() {
             name="EditItems"
             component={EditItemsScreen}
             options={{ title: 'Edit item' }}
+          />
+          <Stack.Screen
+            name="EditCharges"
+            component={EditChargesScreen}
+            options={{ title: 'Koreksi biaya' }}
+          />
+          <Stack.Screen
+            name="Reprocess"
+            component={ReprocessScreen}
+            options={{ title: 'Proses ulang foto' }}
           />
         </Stack.Navigator>
       </NavigationContainer>

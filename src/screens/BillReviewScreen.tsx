@@ -17,7 +17,10 @@ import { colors, spacing, typography } from '../theme';
 type BillReviewScreenProps = {
   route: { params: { billId: string } };
   navigation: {
-    navigate: (screen: 'EditItems', params: { billId: string }) => void;
+    navigate: (
+      screen: 'EditItems' | 'EditCharges' | 'Reprocess',
+      params: { billId: string },
+    ) => void;
   };
 };
 
@@ -140,11 +143,23 @@ export function BillReviewScreen({ route, navigation }: BillReviewScreenProps) {
         </Card>
       )}
 
-      <Button
-        label="Edit item"
-        variant="secondary"
-        onPress={() => navigation.navigate('EditItems', { billId })}
-      />
+      <Card title="Tindakan">
+        <Button
+          label="Edit item"
+          variant="secondary"
+          onPress={() => navigation.navigate('EditItems', { billId })}
+        />
+        <Button
+          label="Koreksi biaya"
+          variant="secondary"
+          onPress={() => navigation.navigate('EditCharges', { billId })}
+        />
+        <Button
+          label="Proses ulang foto"
+          variant="ghost"
+          onPress={() => navigation.navigate('Reprocess', { billId })}
+        />
+      </Card>
 
       <Text style={styles.footer}>
         Angka bertanda Periksa berasal dari bacaan AI. Setelah item diedit, penanda keraguan

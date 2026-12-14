@@ -116,6 +116,24 @@ describe('BillReviewScreen', () => {
     expect(navigate).toHaveBeenCalledWith('EditItems', { billId: 'bill-1' });
   });
 
+  it('membuka koreksi biaya dari layar hasil', async () => {
+    await renderScreen();
+
+    expect(await screen.findByText('Warung Sederhana')).toBeOnTheScreen();
+    await fireEvent.press(screen.getByText('Koreksi biaya'));
+
+    expect(navigate).toHaveBeenCalledWith('EditCharges', { billId: 'bill-1' });
+  });
+
+  it('membuka proses ulang foto dari layar hasil', async () => {
+    await renderScreen();
+
+    expect(await screen.findByText('Warung Sederhana')).toBeOnTheScreen();
+    await fireEvent.press(screen.getByText('Proses ulang foto'));
+
+    expect(navigate).toHaveBeenCalledWith('Reprocess', { billId: 'bill-1' });
+  });
+
   it('menampilkan keadaan kosong tanpa item', async () => {
     getDetailMock.mockResolvedValue({ ...detail, items: [] });
 

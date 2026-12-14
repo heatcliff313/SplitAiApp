@@ -108,7 +108,7 @@
         "npm test",
         "npx expo-doctor"
       ],
-      "status": "todo",
+      "status": "done",
       "dependsOn": [
         "T-06"
       ]

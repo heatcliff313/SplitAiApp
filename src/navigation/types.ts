@@ -3,4 +3,6 @@ export type RootStackParamList = {
   NewBill: undefined;
   BillReview: { billId: string };
   EditItems: { billId: string };
+  EditCharges: { billId: string };
+  Reprocess: { billId: string };
 };

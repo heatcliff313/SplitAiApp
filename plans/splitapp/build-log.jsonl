@@ -10,3 +10,5 @@
 {"at":"2026-12-14T01:26:44.921Z","task":"T-05","from":"doing","to":"done","note":"tsc lulus; 48/48 tes; expo-doctor 20/20; bundel Android lulus; simpan RPC + ai_meta teruji nyata; layar hasil dan penanda keraguan selesai"}
 {"at":"2026-12-14T01:55:12.301Z","task":"T-06","from":"todo","to":"doing","note":"mulai editor item, validasi, dan antrean perubahan offline"}
 {"at":"2026-12-14T01:57:25.391Z","task":"T-06","from":"doing","to":"done","note":"tsc lulus; 67/67 tes; expo-doctor 20/20; bundel Android lulus; edit item + RPC + antrean offline teruji"}
+{"at":"2026-12-14T02:02:00.156Z","task":"T-07","from":"todo","to":"doing","note":"mulai koreksi biaya, konfirmasi total, dan proses ulang foto"}
+{"at":"2026-12-14T02:05:17.014Z","task":"T-07","from":"doing","to":"done","note":"tsc lulus; 83/83 tes; expo-doctor 20/20; bundel Android lulus; koreksi biaya, konfirmasi total, dan reprocess teruji"}

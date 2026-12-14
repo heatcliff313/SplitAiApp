@@ -26,6 +26,13 @@ export type EditableBillItem = {
   unitPrice: number;
 };
 
+export type BillCharges = {
+  discount: number;
+  serviceCharge: number;
+  tax: number;
+  total: number;
+};
+
 export class ReceiptServiceError extends Error {
   constructor(
     readonly code: string,
@@ -306,6 +313,32 @@ export async function updateBillItems(
   };
 
   await saveBillPayload(billId, payload, 'Perubahan item gagal disimpan.');
+}
+
+export async function updateBillCharges(
+  billId: string,
+  charges: BillCharges,
+): Promise<void> {
+  const client = requireSupabase();
+  const { data, error } = await client
+    .from('bills')
+    .update({
+      discount: charges.discount,
+      service_charge: charges.serviceCharge,
+      tax: charges.tax,
+      total: charges.total,
+    })
+    .eq('id', billId)
+    .select('id')
+    .single();
+
+  if (error || !data) {
+    throw new ReceiptServiceError(
+      'CHARGES_SAVE_FAILED',
+      500,
+      `Biaya tagihan gagal disimpan.${error?.message ? ` ${error.message}` : ''}`,
+    );
+  }
 }
 
 type BillRow = {
