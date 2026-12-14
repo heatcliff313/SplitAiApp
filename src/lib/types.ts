@@ -1,4 +1,5 @@
 export type RoundingMode = 'raw' | 'round';
+export type RoundIncrement = 0 | 100 | 500 | 1000;
 export type BillStatus = 'draft' | 'ready' | 'shared';
 
 export type Bill = {
@@ -12,6 +13,7 @@ export type Bill = {
   tax: number;
   total: number;
   roundingMode: RoundingMode;
+  roundIncrement?: RoundIncrement;
   status: BillStatus;
   receiptPath: string | null;
   createdAt: string;

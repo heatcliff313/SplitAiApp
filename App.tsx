@@ -22,6 +22,7 @@ import { EditItemsScreen } from './src/screens/EditItemsScreen';
 import { HomeScreen } from './src/screens/HomeScreen';
 import { ParticipantsScreen } from './src/screens/ParticipantsScreen';
 import { ReprocessScreen } from './src/screens/ReprocessScreen';
+import { SettingsScreen } from './src/screens/SettingsScreen';
 import { SplitSummaryScreen } from './src/screens/SplitSummaryScreen';
 import { NewBillScreen } from './src/screens/NewBillScreen';
 import { colors } from './src/theme';
@@ -82,12 +83,12 @@ export default function App() {
           <Stack.Screen
             name="NewBill"
             component={NewBillRoute}
-            options={{ title: 'Tagihan baru' }}
+            options={{ title: 'Scan Struk' }}
           />
           <Stack.Screen
             name="BillReview"
             component={BillReviewScreen}
-            options={{ title: 'Hasil struk' }}
+            options={{ title: 'Review Struk' }}
           />
           <Stack.Screen
             name="EditItems"
@@ -112,12 +113,17 @@ export default function App() {
           <Stack.Screen
             name="AssignItems"
             component={AssignItemsScreen}
-            options={{ title: 'Bagikan item' }}
+            options={{ title: 'Bagi Pesanan' }}
           />
           <Stack.Screen
             name="SplitSummary"
             component={SplitSummaryScreen}
-            options={{ title: 'Pembagian' }}
+            options={{ title: 'Ringkasan Tagihan' }}
+          />
+          <Stack.Screen
+            name="Settings"
+            component={SettingsScreen}
+            options={{ title: 'Pengaturan', headerShown: false }}
           />
         </Stack.Navigator>
       </NavigationContainer>

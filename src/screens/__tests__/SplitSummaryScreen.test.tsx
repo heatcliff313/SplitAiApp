@@ -5,17 +5,22 @@ import { SplitSummaryScreen } from '../SplitSummaryScreen';
 import {
   getBillDetail,
   updateBillStatus,
-  updateRoundingMode,
+  updateRoundingPreference,
   type BillDetail,
 } from '../../lib/bills';
+import { getSettings } from '../../lib/settings';
 import { getParticipants } from '../../lib/participants';
 import { getItemAssignments } from '../../lib/assignments';
 import { copyShareText, shareShareText } from '../../lib/shareActions';
 
 jest.mock('../../lib/bills', () => ({
   getBillDetail: jest.fn(),
-  updateRoundingMode: jest.fn(),
+  updateRoundingPreference: jest.fn(),
   updateBillStatus: jest.fn(),
+}));
+
+jest.mock('../../lib/settings', () => ({
+  getSettings: jest.fn(),
 }));
 
 jest.mock('../../lib/participants', () => ({
@@ -32,8 +37,11 @@ jest.mock('../../lib/shareActions', () => ({
 }));
 
 const getDetailMock = getBillDetail as jest.MockedFunction<typeof getBillDetail>;
-const updateModeMock = updateRoundingMode as jest.MockedFunction<typeof updateRoundingMode>;
+const updateModeMock = updateRoundingPreference as jest.MockedFunction<
+  typeof updateRoundingPreference
+>;
 const updateStatusMock = updateBillStatus as jest.MockedFunction<typeof updateBillStatus>;
+const getSettingsMock = getSettings as jest.MockedFunction<typeof getSettings>;
 const getParticipantsMock = getParticipants as jest.MockedFunction<typeof getParticipants>;
 const getAssignmentsMock = getItemAssignments as jest.MockedFunction<typeof getItemAssignments>;
 const copyMock = copyShareText as jest.MockedFunction<typeof copyShareText>;
@@ -109,6 +117,11 @@ beforeEach(() => {
   getParticipantsMock.mockResolvedValue(participants);
   updateModeMock.mockResolvedValue();
   updateStatusMock.mockResolvedValue();
+  getSettingsMock.mockResolvedValue({
+    defaultRoundIncrement: 0,
+    paymentNote: '',
+    savedContacts: [],
+  });
   copyMock.mockResolvedValue(true);
   shareMock.mockResolvedValue({ status: 'shared' });
   getAssignmentsMock.mockResolvedValue({
@@ -137,7 +150,7 @@ describe('SplitSummaryScreen', () => {
     );
     expect(screen.getByTestId('share-text')).toHaveTextContent(/Andi: Rp 78\.750/);
     expect(screen.getByTestId('share-text')).toHaveTextContent(
-      /Dibagi dengan SplitApp\./,
+      /Dibagi dengan PatunganAI\./,
     );
   });
 
@@ -145,11 +158,11 @@ describe('SplitSummaryScreen', () => {
     await renderScreen();
     expect(await screen.findByText('Andi')).toBeOnTheScreen();
 
-    await fireEvent.press(screen.getByText('Salin teks'));
+    await fireEvent.press(screen.getByText('Salin Ringkasan untuk WhatsApp'));
     expect(await screen.findByText('Tersalin')).toBeOnTheScreen();
     expect(copyMock).toHaveBeenCalledWith(expect.stringContaining('Rekap tagihan'));
 
-    await fireEvent.press(screen.getByText('Bagikan ke WhatsApp'));
+    await fireEvent.press(screen.getByText('Bagikan'));
     expect(await screen.findByText('Siap dibagikan')).toBeOnTheScreen();
     expect(shareMock).toHaveBeenCalledWith(expect.stringContaining('Rekap tagihan'));
   });
@@ -159,7 +172,7 @@ describe('SplitSummaryScreen', () => {
     await renderScreen();
     expect(await screen.findByText('Andi')).toBeOnTheScreen();
 
-    await fireEvent.press(screen.getByText('Bagikan ke WhatsApp'));
+    await fireEvent.press(screen.getByText('Bagikan'));
 
     expect(await screen.findByText('Berbagi gagal')).toBeOnTheScreen();
     expect(copyMock).toHaveBeenCalled();
@@ -204,16 +217,17 @@ describe('SplitSummaryScreen', () => {
     await renderScreen();
     expect(await screen.findByText('Andi')).toBeOnTheScreen();
 
-    await fireEvent.press(screen.getByText('Bulat Rp500'));
+    await fireEvent.press(screen.getByText('Rp 500'));
 
     await waitFor(() => {
-      expect(updateModeMock).toHaveBeenCalledWith('bill-1', 'round');
+      expect(updateModeMock).toHaveBeenCalledWith('bill-1', 500);
     });
     expect(screen.getAllByText('Rp 79.000').length).toBeGreaterThan(0);
     expect(screen.getAllByText('Rp 26.500').length).toBeGreaterThan(0);
-    expect(screen.getByText(/Selisih pembulatan Rp 500/)).toBeOnTheScreen();
+    expect(screen.getByText(/Total terkumpul Rp 105\.500/)).toBeOnTheScreen();
+    expect(screen.getByText(/Selisih pembulatan \+Rp 500/)).toBeOnTheScreen();
     expect(screen.getByTestId('share-text')).toHaveTextContent(
-      /Nominal: bulat ke atas Rp500/,
+      /Nominal: bulat ke atas Rp 500/,
     );
   });
 
@@ -222,7 +236,7 @@ describe('SplitSummaryScreen', () => {
     await renderScreen();
     expect(await screen.findByText('Andi')).toBeOnTheScreen();
 
-    await fireEvent.press(screen.getByText('Bulat Rp500'));
+    await fireEvent.press(screen.getByText('Rp 500'));
 
     expect(await screen.findByText('Mode gagal disimpan')).toBeOnTheScreen();
     expect(screen.getAllByText('Rp 78.750').length).toBeGreaterThan(0);

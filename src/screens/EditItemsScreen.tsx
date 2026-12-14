@@ -219,7 +219,7 @@ export function EditItemsScreen({ route, navigation }: EditItemsScreenProps) {
 
   if (view === 'loading') {
     return (
-      <Screen>
+      <Screen safeTop={false}>
         <SectionTitle title="Edit item" subtitle="Memuat item tagihan." />
         <Card>
           <View style={styles.loading} accessibilityLabel="Memuat item tagihan">
@@ -233,7 +233,7 @@ export function EditItemsScreen({ route, navigation }: EditItemsScreenProps) {
 
   if (view === 'error') {
     return (
-      <Screen>
+      <Screen safeTop={false}>
         <SectionTitle title="Edit item" />
         <Card title="Tidak dapat dimuat">
           <Notice tone="error" title="Item gagal dimuat" message={loadError} />
@@ -253,7 +253,7 @@ export function EditItemsScreen({ route, navigation }: EditItemsScreenProps) {
       style={styles.flex}
       behavior={Platform.OS === 'ios' ? 'padding' : undefined}
     >
-      <Screen contentStyle={styles.screenContent}>
+      <Screen safeTop={false} contentStyle={styles.screenContent}>
         <SectionTitle
           title="Edit item"
           subtitle="Perbaiki nama, jumlah, atau harga agar sesuai struk. Perubahan disimpan ke tagihan."

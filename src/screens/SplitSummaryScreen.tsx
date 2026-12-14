@@ -5,8 +5,10 @@ import {
   Pressable,
   StyleSheet,
   Text,
+  Vibration,
   View,
 } from 'react-native';
+import Ionicons from '@expo/vector-icons/Ionicons';
 
 import { Badge } from '../components/Badge';
 import { Button } from '../components/Button';
@@ -14,25 +16,31 @@ import { Card } from '../components/Card';
 import { Notice } from '../components/Notice';
 import { Screen } from '../components/Screen';
 import { SectionTitle } from '../components/SectionTitle';
+import { Avatar } from '../components/ui/Avatar';
+import { SegmentedControl } from '../components/ui/SegmentedControl';
+import { Stepper } from '../components/ui/Stepper';
+import { StickyActionBar } from '../components/ui/StickyActionBar';
 import { getItemAssignments } from '../lib/assignments';
 import {
   getBillDetail,
   updateBillStatus,
-  updateRoundingMode,
+  updateRoundingPreference,
   type BillDetail,
 } from '../lib/bills';
 import { getErrorMessage } from '../lib/errors';
 import { APP_BUILD } from '../lib/env';
 import { formatDateID, formatIDR } from '../lib/format';
+import { animateNextLayout } from '../lib/layout';
 import { getParticipants } from '../lib/participants';
+import { applyRounding } from '../lib/rounding';
+import { getSettings } from '../lib/settings';
 import { copyShareText, shareShareText } from '../lib/shareActions';
 import { buildShareText } from '../lib/shareText';
 import {
   calculateSplit,
   type SplitParticipantResult,
-  type SplitRoundingMode,
 } from '../lib/split';
-import type { Participant } from '../lib/types';
+import type { Participant, RoundIncrement } from '../lib/types';
 import { colors, radii, spacing, typography } from '../theme';
 
 type SplitSummaryScreenProps = {
@@ -53,9 +61,10 @@ export function SplitSummaryScreen({ route, navigation }: SplitSummaryScreenProp
   const [assignments, setAssignments] = useState<Record<string, string[]>>({});
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const [loadError, setLoadError] = useState('');
-  const [roundingMode, setRoundingMode] = useState<SplitRoundingMode>('raw');
+  const [roundIncrement, setRoundIncrement] = useState<RoundIncrement>(0);
   const [savingMode, setSavingMode] = useState(false);
   const [modeError, setModeError] = useState('');
+  const [paymentNote, setPaymentNote] = useState('');
   const [actionMessage, setActionMessage] = useState<{
     tone: 'success' | 'warning' | 'error' | 'info';
     title: string;
@@ -65,15 +74,19 @@ export function SplitSummaryScreen({ route, navigation }: SplitSummaryScreenProp
   const load = useCallback(async () => {
     setView('loading');
     try {
-      const [billDetail, participantList, assignmentMap] = await Promise.all([
+      const [billDetail, participantList, assignmentMap, settings] = await Promise.all([
         getBillDetail(billId),
         getParticipants(billId),
         getItemAssignments(billId),
+        getSettings(),
       ]);
       setDetail(billDetail);
       setParticipants(participantList);
       setAssignments(assignmentMap);
-      setRoundingMode(billDetail.bill.roundingMode);
+      setRoundIncrement(
+        billDetail.bill.roundIncrement ?? settings.defaultRoundIncrement,
+      );
+      setPaymentNote(settings.paymentNote);
       setView('ready');
     } catch (error) {
       setLoadError(getErrorMessage(error));
@@ -93,7 +106,7 @@ export function SplitSummaryScreen({ route, navigation }: SplitSummaryScreenProp
     [assignments, detail],
   );
 
-  const split = useMemo(() => {
+  const rawSplit = useMemo(() => {
     if (!detail || participants.length === 0 || unassignedItems.length > 0) return null;
     return calculateSplit({
       participants,
@@ -107,22 +120,28 @@ export function SplitSummaryScreen({ route, navigation }: SplitSummaryScreenProp
       serviceCharge: detail.bill.serviceCharge,
       tax: detail.bill.tax,
       billTotal: detail.bill.total,
-      roundingMode,
+      roundingMode: 'raw',
     });
-  }, [assignments, detail, participants, roundingMode, unassignedItems.length]);
+  }, [assignments, detail, participants, unassignedItems.length]);
 
-  const changeRoundingMode = async (next: SplitRoundingMode) => {
-    if (next === roundingMode || savingMode) return;
+  const split = rawSplit
+    ? roundIncrement > 0
+      ? applyRounding(rawSplit, roundIncrement)
+      : rawSplit
+    : null;
 
-    const previous = roundingMode;
-    setRoundingMode(next);
+  const changeRoundIncrement = async (next: RoundIncrement) => {
+    if (next === roundIncrement || savingMode) return;
+
+    const previous = roundIncrement;
+    setRoundIncrement(next);
     setSavingMode(true);
     setModeError('');
 
     try {
-      await updateRoundingMode(billId, next);
+      await updateRoundingPreference(billId, next);
     } catch (error) {
-      setRoundingMode(previous);
+      setRoundIncrement(previous);
       setModeError(getErrorMessage(error));
     } finally {
       setSavingMode(false);
@@ -131,7 +150,7 @@ export function SplitSummaryScreen({ route, navigation }: SplitSummaryScreenProp
 
   if (view === 'loading') {
     return (
-      <Screen>
+      <Screen safeTop={false}>
         <SectionTitle title="Pembagian" subtitle="Menghitung total tiap peserta." />
         <Card>
           <View style={styles.loading} accessibilityLabel="Memuat pembagian">
@@ -145,7 +164,7 @@ export function SplitSummaryScreen({ route, navigation }: SplitSummaryScreenProp
 
   if (view === 'error' || !detail) {
     return (
-      <Screen>
+      <Screen safeTop={false}>
         <SectionTitle title="Pembagian" />
         <Card title="Tidak dapat dimuat">
           <Notice tone="error" title="Pembagian gagal dimuat" message={loadError} />
@@ -157,7 +176,7 @@ export function SplitSummaryScreen({ route, navigation }: SplitSummaryScreenProp
 
   if (participants.length === 0) {
     return (
-      <Screen>
+      <Screen safeTop={false}>
         <SectionTitle title="Pembagian" />
         <Notice
           tone="warning"
@@ -175,7 +194,7 @@ export function SplitSummaryScreen({ route, navigation }: SplitSummaryScreenProp
 
   if (unassignedItems.length > 0) {
     return (
-      <Screen>
+      <Screen safeTop={false}>
         <SectionTitle title="Pembagian" />
         <Notice
           tone="warning"
@@ -199,6 +218,7 @@ export function SplitSummaryScreen({ route, navigation }: SplitSummaryScreenProp
   );
   const handleCopy = async (text: string) => {
     const copied = await copyShareText(text);
+    if (copied) Vibration.vibrate(10);
     setActionMessage(
       copied
         ? {
@@ -217,6 +237,7 @@ export function SplitSummaryScreen({ route, navigation }: SplitSummaryScreenProp
   const handleShare = async (text: string) => {
     const outcome = await shareShareText(text);
     if (outcome.status === 'shared') {
+      Vibration.vibrate(12);
       void updateBillStatus(billId, 'shared').catch(() => undefined);
       setDetail((current) =>
         current
@@ -261,12 +282,30 @@ export function SplitSummaryScreen({ route, navigation }: SplitSummaryScreenProp
     })),
     mode: split.mode,
     roundingDifference: split.roundingDifference,
+    roundIncrement,
+    paymentNote,
   });
 
   return (
-    <Screen>
+    <Screen safeTop={false}
+      header={<Stepper steps={['Struk', 'Peserta', 'Bagi']} current={2} />}
+      contentStyle={styles.content}
+      footer={
+        <StickyActionBar>
+          <Button
+            label="Salin Ringkasan untuk WhatsApp"
+            onPress={() => void handleCopy(shareText)}
+          />
+          <Button
+            label="Bagikan"
+            variant="secondary"
+            onPress={() => void handleShare(shareText)}
+          />
+        </StickyActionBar>
+      }
+    >
       <SectionTitle
-        title="Pembagian"
+        title="Ringkasan Tagihan"
         subtitle="Total tiap peserta sudah termasuk diskon, layanan, dan pajak."
       />
 
@@ -297,37 +336,38 @@ export function SplitSummaryScreen({ route, navigation }: SplitSummaryScreenProp
       </Card>
 
       <Card title="Tampilan nominal">
-        <View style={styles.modeRow}>
-          <Button
-            label="Apa adanya"
-            variant={roundingMode === 'raw' ? 'primary' : 'secondary'}
-            disabled={savingMode}
-            onPress={() => void changeRoundingMode('raw')}
-            style={styles.modeButton}
-          />
-          <Button
-            label="Bulat Rp500"
-            variant={roundingMode === 'round' ? 'primary' : 'secondary'}
-            disabled={savingMode}
-            onPress={() => void changeRoundingMode('round')}
-            style={styles.modeButton}
-          />
-        </View>
+        <SegmentedControl
+          options={[
+            { label: 'Eksak', value: '0' },
+            { label: 'Rp 100', value: '100' },
+            { label: 'Rp 500', value: '500' },
+            { label: 'Rp 1.000', value: '1000' },
+          ]}
+          value={String(roundIncrement)}
+          onChange={(value) =>
+            void changeRoundIncrement(Number(value) as RoundIncrement)
+          }
+          disabled={savingMode}
+        />
         <Text style={styles.helper}>
-          Mode bulat membulatkan total tiap peserta ke atas ke kelipatan Rp500.
+          Mode bulat membulatkan total tiap peserta ke atas ke kelipatan yang dipilih.
         </Text>
         {savingMode ? <Text style={styles.helper}>Menyimpan pilihan...</Text> : null}
         {modeError ? (
           <Notice tone="error" title="Mode gagal disimpan" message={modeError} />
         ) : null}
-        {split.mode === 'round' ? (
-          <Notice
-            tone="info"
-            title="Pembulatan"
-            message={`Selisih pembulatan ${formatIDR(split.roundingDifference)}.`}
-          />
-        ) : null}
       </Card>
+
+      {split.mode === 'round' ? (
+        <View style={styles.roundingBanner}>
+          <Ionicons name="information-circle-outline" size={16} color={colors.accentPressed} />
+          <Text style={styles.roundingText}>
+            Total terkumpul {formatIDR(split.computedTotal)} · Selisih pembulatan{' '}
+            {split.roundingDifference >= 0 ? '+' : ''}
+            {formatIDR(split.roundingDifference)}
+          </Text>
+        </View>
+      ) : null}
 
       {reconciliation !== 0 ? (
         <Notice
@@ -354,33 +394,21 @@ export function SplitSummaryScreen({ route, navigation }: SplitSummaryScreenProp
           key={participant.participantId}
           participant={participant}
           expanded={expandedId === participant.participantId}
-          onToggle={() =>
+          onToggle={() => {
+            animateNextLayout();
             setExpandedId((current) =>
               current === participant.participantId
                 ? null
                 : participant.participantId,
-            )
-          }
+            );
+          }}
         />
       ))}
 
-      <Card title="Teks rekap">
+      <Card title="Pratinjau WhatsApp">
         <Text selectable style={styles.shareText} testID="share-text">
           {shareText}
         </Text>
-        <View style={styles.shareActions}>
-          <Button
-            label="Salin teks"
-            variant="secondary"
-            onPress={() => void handleCopy(shareText)}
-            style={styles.shareButton}
-          />
-          <Button
-            label="Bagikan ke WhatsApp"
-            onPress={() => void handleShare(shareText)}
-            style={styles.shareButton}
-          />
-        </View>
         {actionMessage ? (
           <Notice
             tone={actionMessage.tone}
@@ -420,8 +448,15 @@ function ParticipantCard({
         style={styles.participantHeader}
       >
         <View style={styles.participantNameBox}>
-          <Text style={styles.participantName}>{participant.name}</Text>
-          <Text style={styles.participantHint}>{expanded ? 'Tutup rincian' : 'Lihat rincian'}</Text>
+          <View style={styles.participantIdentity}>
+            <Avatar name={participant.name} size={38} />
+            <View style={styles.participantText}>
+              <Text style={styles.participantName}>{participant.name}</Text>
+              <Text style={styles.participantHint}>
+                {expanded ? 'Tutup rincian' : 'Lihat rincian'}
+              </Text>
+            </View>
+          </View>
         </View>
         <Text style={styles.participantTotal}>{formatIDR(participant.total)}</Text>
       </Pressable>
@@ -480,6 +515,9 @@ function BreakdownRow({
 }
 
 const styles = StyleSheet.create({
+  content: {
+    paddingBottom: spacing.md,
+  },
   loading: {
     alignItems: 'center',
     justifyContent: 'center',
@@ -515,6 +553,24 @@ const styles = StyleSheet.create({
     fontSize: typography.subheading,
     fontWeight: '800',
     color: colors.text,
+    fontVariant: ['tabular-nums'],
+  },
+  roundingBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.xs,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.sm,
+    borderRadius: radii.pill,
+    backgroundColor: colors.accentSoft,
+    borderWidth: 1,
+    borderColor: '#A7F3D0',
+  },
+  roundingText: {
+    flex: 1,
+    fontSize: typography.tiny,
+    color: colors.accentPressed,
+    fontWeight: '600',
   },
   modeRow: {
     flexDirection: 'row',
@@ -534,6 +590,15 @@ const styles = StyleSheet.create({
     flex: 1,
     gap: spacing.xs,
   },
+  participantIdentity: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+  },
+  participantText: {
+    flex: 1,
+    gap: 2,
+  },
   participantName: {
     fontSize: typography.subheading,
     fontWeight: '700',
@@ -547,6 +612,7 @@ const styles = StyleSheet.create({
     fontSize: typography.subheading,
     fontWeight: '800',
     color: colors.primary,
+    fontVariant: ['tabular-nums'],
   },
   breakdown: {
     gap: spacing.xs,
@@ -569,6 +635,7 @@ const styles = StyleSheet.create({
     fontSize: typography.small,
     color: colors.text,
     fontWeight: '600',
+    fontVariant: ['tabular-nums'],
   },
   emphasis: {
     fontSize: typography.body,

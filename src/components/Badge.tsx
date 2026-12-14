@@ -4,7 +4,7 @@ import { colors, radii, spacing, typography } from '../theme';
 
 type BadgeProps = {
   label: string;
-  tone?: 'neutral' | 'success' | 'warning';
+  tone?: 'neutral' | 'success' | 'warning' | 'danger';
 };
 
 export function Badge({ label, tone = 'neutral' }: BadgeProps) {
@@ -12,8 +12,10 @@ export function Badge({ label, tone = 'neutral' }: BadgeProps) {
     tone === 'success'
       ? { background: colors.successSoft, text: colors.success }
       : tone === 'warning'
-        ? { background: '#FEF3C7', text: '#92400E' }
-        : { background: colors.surfaceMuted, text: colors.textMuted };
+        ? { background: colors.warningSoft, text: colors.warning }
+        : tone === 'danger'
+          ? { background: colors.dangerSoft, text: colors.danger }
+          : { background: colors.surfaceMuted, text: colors.textMuted };
 
   return (
     <View style={[styles.badge, { backgroundColor: palette.background }]}>
@@ -27,10 +29,11 @@ const styles = StyleSheet.create({
     alignSelf: 'flex-start',
     borderRadius: radii.pill,
     paddingHorizontal: spacing.md,
-    paddingVertical: spacing.xs,
+    paddingVertical: 5,
   },
   label: {
     fontSize: typography.tiny,
     fontWeight: '700',
+    letterSpacing: 0.1,
   },
 });

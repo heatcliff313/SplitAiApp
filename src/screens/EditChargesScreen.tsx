@@ -150,7 +150,7 @@ export function EditChargesScreen({ route, navigation }: EditChargesScreenProps)
 
   if (view === 'loading') {
     return (
-      <Screen>
+      <Screen safeTop={false}>
         <SectionTitle title="Koreksi biaya" subtitle="Memuat biaya tagihan." />
         <Card>
           <View style={styles.loading} accessibilityLabel="Memuat biaya tagihan">
@@ -164,7 +164,7 @@ export function EditChargesScreen({ route, navigation }: EditChargesScreenProps)
 
   if (view === 'error') {
     return (
-      <Screen>
+      <Screen safeTop={false}>
         <SectionTitle title="Koreksi biaya" />
         <Card title="Tidak dapat dimuat">
           <Notice tone="error" title="Biaya gagal dimuat" message={loadError} />
@@ -179,7 +179,7 @@ export function EditChargesScreen({ route, navigation }: EditChargesScreenProps)
       style={styles.flex}
       behavior={Platform.OS === 'ios' ? 'padding' : undefined}
     >
-      <Screen contentStyle={styles.screenContent}>
+      <Screen safeTop={false} contentStyle={styles.screenContent}>
         <SectionTitle
           title="Koreksi biaya"
           subtitle="Sesuaikan diskon, biaya layanan, pajak, dan total agar sama dengan struk."

@@ -2,7 +2,12 @@ import { File } from 'expo-file-system';
 
 import { getErrorMessage } from './errors';
 import { requireSupabase } from './supabase';
-import type { Bill, BillItem, ReceiptExtraction } from './types';
+import type {
+  Bill,
+  BillItem,
+  ReceiptExtraction,
+  RoundIncrement,
+} from './types';
 
 export type ExtractionMeta = {
   model?: string;
@@ -347,6 +352,49 @@ export async function updateBillStatus(
   }
 }
 
+export async function updateRoundingPreference(
+  billId: string,
+  increment: RoundIncrement,
+): Promise<void> {
+  const client = requireSupabase();
+  const { data: bill, error: loadError } = await client
+    .from('bills')
+    .select('ai_meta')
+    .eq('id', billId)
+    .single();
+
+  if (loadError || !bill) {
+    throw new ReceiptServiceError(
+      'BILL_NOT_FOUND',
+      404,
+      'Tagihan tidak ditemukan untuk sesi ini.',
+    );
+  }
+
+  const currentMeta =
+    bill.ai_meta && typeof bill.ai_meta === 'object' && !Array.isArray(bill.ai_meta)
+      ? (bill.ai_meta as Record<string, unknown>)
+      : {};
+
+  const { data, error } = await client
+    .from('bills')
+    .update({
+      rounding_mode: increment === 0 ? 'raw' : 'round',
+      ai_meta: { ...currentMeta, roundIncrement: increment },
+    })
+    .eq('id', billId)
+    .select('id')
+    .single();
+
+  if (error || !data) {
+    throw new ReceiptServiceError(
+      'ROUNDING_SAVE_FAILED',
+      500,
+      `Pilihan pembulatan gagal disimpan.${error?.message ? ` ${error.message}` : ''}`,
+    );
+  }
+}
+
 export async function updateRoundingMode(
   billId: string,
   mode: Bill['roundingMode'],
@@ -533,8 +581,13 @@ type BillItemRow = {
 export function mapBillDetail(billRow: BillRow, itemRows: BillItemRow[]): BillDetail {
   const positions = new Set<number>();
   const meta = billRow.ai_meta;
+  let roundIncrement: RoundIncrement = 0;
 
   if (meta && typeof meta === 'object' && !Array.isArray(meta)) {
+    const rawIncrement = (meta as { roundIncrement?: unknown }).roundIncrement;
+    if (rawIncrement === 100 || rawIncrement === 500 || rawIncrement === 1000) {
+      roundIncrement = rawIncrement;
+    }
     const rawPositions = (meta as { uncertainPositions?: unknown }).uncertainPositions;
     if (Array.isArray(rawPositions)) {
       for (const value of rawPositions) {
@@ -567,6 +620,7 @@ export function mapBillDetail(billRow: BillRow, itemRows: BillItemRow[]): BillDe
     tax: billRow.tax,
     total: billRow.total,
     roundingMode: billRow.rounding_mode,
+    roundIncrement,
     status: billRow.status,
     receiptPath: billRow.receipt_path,
     createdAt: billRow.created_at,

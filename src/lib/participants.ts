@@ -42,6 +42,29 @@ export async function getParticipants(billId: string): Promise<Participant[]> {
   }));
 }
 
+export async function getParticipantDirectory(): Promise<Record<string, string[]>> {
+  const client = requireSupabase();
+  const { data, error } = await client
+    .from('participants')
+    .select('bill_id, name')
+    .order('position', { ascending: true });
+
+  if (error) {
+    throw new ReceiptServiceError(
+      'PARTICIPANT_DIRECTORY_FAILED',
+      500,
+      `Daftar peserta gagal dimuat. ${error.message}`,
+    );
+  }
+
+  const directory: Record<string, string[]> = {};
+  for (const row of (data ?? []) as Array<{ bill_id: string; name: string }>) {
+    if (!directory[row.bill_id]) directory[row.bill_id] = [];
+    directory[row.bill_id].push(row.name);
+  }
+  return directory;
+}
+
 export async function getAssignedItemCount(participantId: string): Promise<number> {
   const client = requireSupabase();
   const { count, error } = await client

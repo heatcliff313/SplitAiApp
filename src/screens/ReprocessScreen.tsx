@@ -175,7 +175,7 @@ export function ReprocessScreen({ route, navigation }: ReprocessScreenProps) {
   };
 
   return (
-    <Screen>
+    <Screen safeTop={false}>
       <SectionTitle
         title="Proses ulang foto"
         subtitle="Baca ulang struk yang sama. Item lama tidak diubah sampai Anda menyetujui hasil baru."

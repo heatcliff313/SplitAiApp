@@ -54,6 +54,7 @@ describe('mapBillDetail', () => {
       tax: 9975,
       total: 109725,
       roundingMode: 'raw',
+      roundIncrement: 0,
       status: 'draft',
       receiptPath: 'user-1/bill-1/receipt.jpg',
       createdAt: '2026-12-14T10:00:00.000Z',

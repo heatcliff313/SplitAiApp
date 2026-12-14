@@ -8,4 +8,5 @@ export type RootStackParamList = {
   Participants: { billId: string };
   AssignItems: { billId: string };
   SplitSummary: { billId: string };
+  Settings: undefined;
 };

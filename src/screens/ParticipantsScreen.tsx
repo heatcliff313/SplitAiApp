@@ -3,11 +3,14 @@ import {
   ActivityIndicator,
   KeyboardAvoidingView,
   Platform,
+  Pressable,
   StyleSheet,
   Text,
   TextInput,
   View,
 } from 'react-native';
+
+import Ionicons from '@expo/vector-icons/Ionicons';
 
 import { Badge } from '../components/Badge';
 import { Button } from '../components/Button';
@@ -15,9 +18,11 @@ import { Card } from '../components/Card';
 import { Notice } from '../components/Notice';
 import { Screen } from '../components/Screen';
 import { SectionTitle } from '../components/SectionTitle';
+import { Avatar } from '../components/ui/Avatar';
+import { Stepper } from '../components/ui/Stepper';
+import { StickyActionBar } from '../components/ui/StickyActionBar';
 import { getBillDetail } from '../lib/bills';
 import { describeError, errorTitle, getErrorMessage, isNetworkError } from '../lib/errors';
-import { APP_BUILD } from '../lib/env';
 import {
   getParticipantDraft,
   saveParticipantDraft,
@@ -25,10 +30,12 @@ import {
 } from '../lib/participantDrafts';
 import {
   getAssignedItemCount,
+  getParticipantDirectory,
   getParticipants,
   syncParticipants,
   type ParticipantInput,
 } from '../lib/participants';
+import { getSettings } from '../lib/settings';
 import { colors, radii, spacing, typography } from '../theme';
 
 type ParticipantsScreenProps = {
@@ -78,20 +85,44 @@ export function ParticipantsScreen({ route, navigation }: ParticipantsScreenProp
   const [removal, setRemoval] = useState<{ row: RowState; count: number } | null>(null);
   const [checkingRemoval, setCheckingRemoval] = useState<string | null>(null);
   const [removalError, setRemovalError] = useState('');
+  const [quickContacts, setQuickContacts] = useState<string[]>([]);
 
   const load = useCallback(async () => {
     setView('loading');
     setRemoval(null);
     setRemovalError('');
     try {
-      const [detail, participants, draft] = await Promise.all([
+      const [detail, participants, draft, settings, directory] = await Promise.all([
         getBillDetail(billId),
         getParticipants(billId),
         getParticipantDraft(billId),
+        getSettings(),
+        getParticipantDirectory().catch(() => ({})),
       ]);
 
+      const currentRows = (draft?.participants ?? participants).map(toRow);
+      const currentNames = new Set(currentRows.map((row) => nameKey(row.name)));
+      const frequency = new Map<string, number>();
+      for (const names of Object.values(directory)) {
+        for (const name of names) {
+          const key = nameKey(name);
+          if (!key || currentNames.has(key)) continue;
+          frequency.set(name, (frequency.get(name) ?? 0) + 1);
+        }
+      }
+      const frequent = [...frequency.entries()]
+        .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
+        .map(([name]) => name);
+      const quick = [...settings.savedContacts, ...frequent].filter(
+        (name, index, all) =>
+          Boolean(nameKey(name)) &&
+          all.findIndex((candidate) => nameKey(candidate) === nameKey(name)) === index &&
+          !currentNames.has(nameKey(name)),
+      );
+      setQuickContacts(quick.slice(0, 8));
+
       setBillTitle(detail.bill.title);
-      setRows((draft?.participants ?? participants).map(toRow));
+      setRows(currentRows);
       setDraftLoaded(Boolean(draft));
       setView('ready');
     } catch (error) {
@@ -215,6 +246,23 @@ export function ParticipantsScreen({ route, navigation }: ParticipantsScreenProp
     });
   };
 
+  const addQuickContact = (name: string) => {
+    if (rows.length >= 20) {
+      setFormError('Maksimal 20 peserta per tagihan.');
+      return;
+    }
+    const key = nameKey(name);
+    if (!key) return;
+    if (rows.some((row) => nameKey(row.name) === key)) {
+      setAddMessage({ tone: 'warning', text: `${name} sudah ada di daftar.` });
+      return;
+    }
+    setRows((current) => [...current, { key: nextKey(), name }]);
+    setQuickContacts((current) => current.filter((candidate) => nameKey(candidate) !== key));
+    setAddMessage({ tone: 'info', text: `${name} ditambahkan ke daftar.` });
+    setFormError('');
+  };
+
   const validate = (): ParticipantInput[] | null => {
     if (rows.length === 0) {
       setFormError('Tambahkan minimal satu peserta.');
@@ -291,7 +339,7 @@ export function ParticipantsScreen({ route, navigation }: ParticipantsScreenProp
 
   if (view === 'loading') {
     return (
-      <Screen>
+      <Screen safeTop={false}>
         <SectionTitle title="Peserta" subtitle="Memuat daftar peserta." />
         <Card>
           <View style={styles.loading} accessibilityLabel="Memuat peserta">
@@ -305,7 +353,7 @@ export function ParticipantsScreen({ route, navigation }: ParticipantsScreenProp
 
   if (view === 'error') {
     return (
-      <Screen>
+      <Screen safeTop={false}>
         <SectionTitle title="Peserta" />
         <Card title="Tidak dapat dimuat">
           <Notice tone="error" title="Peserta gagal dimuat" message={loadError} />
@@ -320,7 +368,20 @@ export function ParticipantsScreen({ route, navigation }: ParticipantsScreenProp
       style={styles.flex}
       behavior={Platform.OS === 'ios' ? 'padding' : undefined}
     >
-      <Screen contentStyle={styles.screenContent}>
+      <Screen safeTop={false}
+        contentStyle={styles.screenContent}
+        header={<Stepper steps={['Struk', 'Peserta', 'Bagi']} current={1} />}
+        footer={
+          <StickyActionBar>
+            <Button
+              label={queued ? 'Coba simpan' : 'Simpan peserta'}
+              loading={saving}
+              onPress={() => void handleSave()}
+            />
+            <Button label="Batal" variant="ghost" onPress={navigation.goBack} />
+          </StickyActionBar>
+        }
+      >
         <SectionTitle
           title="Peserta"
           subtitle={billTitle ? `Siapa saja yang ikut di ${billTitle}?` : 'Siapa saja yang ikut patungan?'}
@@ -332,6 +393,26 @@ export function ParticipantsScreen({ route, navigation }: ParticipantsScreenProp
             title="Belum tersinkron"
             message="Daftar peserta dari sesi offline dimuat. Simpan lagi untuk mengirimkannya."
           />
+        ) : null}
+
+        {quickContacts.length > 0 ? (
+          <Card title="Teman sering diajak">
+            <View style={styles.quickRow}>
+              {quickContacts.map((name) => (
+                <Pressable
+                  key={name}
+                  accessibilityRole="button"
+                  accessibilityLabel={`Tambahkan ${name}`}
+                  onPress={() => addQuickContact(name)}
+                  style={styles.quickChip}
+                >
+                  <Avatar name={name} size={24} />
+                  <Text style={styles.quickName}>{name}</Text>
+                  <Ionicons name="add-circle" size={16} color={colors.accent} />
+                </Pressable>
+              ))}
+            </View>
+          </Card>
         ) : null}
 
         <Card title="Tambah peserta">
@@ -366,7 +447,10 @@ export function ParticipantsScreen({ route, navigation }: ParticipantsScreenProp
             rows.map((row, index) => (
               <View key={row.key} style={styles.participantBlock}>
                 <View style={styles.participantHeader}>
-                  <Badge label={`Peserta ${index + 1}`} />
+                  <View style={styles.participantIdentity}>
+                    <Avatar name={row.name || `Peserta ${index + 1}`} size={34} />
+                    <Badge label={`Peserta ${index + 1}`} />
+                  </View>
                   {row.id ? null : <Text style={styles.newLabel}>Baru</Text>}
                 </View>
                 <TextInput
@@ -442,14 +526,6 @@ export function ParticipantsScreen({ route, navigation }: ParticipantsScreenProp
           </View>
         ) : null}
 
-        <Button
-          label={queued ? 'Coba simpan' : 'Simpan peserta'}
-          loading={saving}
-          onPress={() => void handleSave()}
-        />
-        <Button label="Batal" variant="ghost" onPress={navigation.goBack} />
-
-        <Text style={styles.buildTag}>Build {APP_BUILD}</Text>
       </Screen>
     </KeyboardAvoidingView>
   );
@@ -460,7 +536,7 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   screenContent: {
-    paddingBottom: 160,
+    paddingBottom: spacing.md,
   },
   loading: {
     alignItems: 'center',
@@ -494,6 +570,32 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     gap: spacing.sm,
+  },
+  participantIdentity: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+  },
+  quickRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: spacing.sm,
+  },
+  quickChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.xs,
+    paddingHorizontal: spacing.sm,
+    paddingVertical: spacing.xs,
+    borderRadius: radii.pill,
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: colors.surface,
+  },
+  quickName: {
+    fontSize: typography.small,
+    fontWeight: '600',
+    color: colors.text,
   },
   newLabel: {
     fontSize: typography.tiny,

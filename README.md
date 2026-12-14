@@ -1,6 +1,8 @@
-# SplitApp
+# PatunganAI
 
 Aplikasi mobile pembagi tagihan berbasis AI. Foto struk, tentukan pemesan tiap item, lalu bagikan rekap ke WhatsApp. Tanpa layar registrasi: setiap perangkat memakai sesi anonim Supabase yang terisolasi dengan aturan akses baris.
+
+Tampilan memakai design system fintech modern: permukaan putih bersih, aksen emerald, tipografi angka tabular, bottom navigation, sticky action bar, avatar inisial, segmented control pembulatan, serta animasi transisi ringan.
 
 ## Stack
 

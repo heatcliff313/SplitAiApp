@@ -153,7 +153,7 @@ describe('BillReviewScreen', () => {
     await renderScreen();
 
     expect(await screen.findByText('Warung Sederhana')).toBeOnTheScreen();
-    await fireEvent.press(screen.getByText('Peserta'));
+    await fireEvent.press(screen.getByRole('button', { name: 'Peserta' }));
 
     expect(navigate).toHaveBeenCalledWith('Participants', { billId: 'bill-1' });
   });

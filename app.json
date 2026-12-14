@@ -1,6 +1,6 @@
 {
   "expo": {
-    "name": "SplitApp",
+    "name": "PatunganAI",
     "slug": "splitapp",
     "scheme": "splitapp",
     "version": "1.0.0",
@@ -29,10 +29,12 @@
       [
         "expo-image-picker",
         {
-          "photosPermission": "SplitApp membutuhkan akses galeri untuk memilih foto struk.",
-          "cameraPermission": "SplitApp membutuhkan kamera untuk memotret struk."
+          "photosPermission": "PatunganAI membutuhkan akses galeri untuk memilih foto struk.",
+          "cameraPermission": "PatunganAI membutuhkan kamera untuk memotret struk."
         }
-      ]
+      ],
+      "expo-asset",
+      "expo-font"
     ]
   }
 }

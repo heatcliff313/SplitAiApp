@@ -8,26 +8,39 @@ type ScreenProps = {
   children: ReactNode;
   scroll?: boolean;
   contentStyle?: ViewStyle;
+  header?: ReactNode;
+  footer?: ReactNode;
+  safeTop?: boolean;
 };
 
-export function Screen({ children, scroll = true, contentStyle }: ScreenProps) {
-  if (!scroll) {
-    return (
-      <SafeAreaView style={styles.safe} edges={['top', 'left', 'right']}>
-        <View style={[styles.content, styles.fill, contentStyle]}>{children}</View>
-      </SafeAreaView>
-    );
-  }
+export function Screen({
+  children,
+  scroll = true,
+  contentStyle,
+  header,
+  footer,
+  safeTop = true,
+}: ScreenProps) {
+  const body = scroll ? (
+    <ScrollView
+      contentContainerStyle={[styles.content, footer ? styles.contentWithFooter : null, contentStyle]}
+      keyboardShouldPersistTaps="handled"
+      showsVerticalScrollIndicator={false}
+    >
+      {children}
+    </ScrollView>
+  ) : (
+    <View style={[styles.content, styles.fill, contentStyle]}>{children}</View>
+  );
 
   return (
-    <SafeAreaView style={styles.safe} edges={['top', 'left', 'right']}>
-      <ScrollView
-        contentContainerStyle={[styles.content, contentStyle]}
-        keyboardShouldPersistTaps="handled"
-        showsVerticalScrollIndicator={false}
-      >
-        {children}
-      </ScrollView>
+    <SafeAreaView
+      style={styles.safe}
+      edges={safeTop ? ['top', 'left', 'right'] : ['left', 'right']}
+    >
+      {header ? <View style={styles.header}>{header}</View> : null}
+      {body}
+      {footer ? <View style={styles.footer}>{footer}</View> : null}
     </SafeAreaView>
   );
 }
@@ -42,6 +55,17 @@ const styles = StyleSheet.create({
     paddingTop: spacing.lg,
     paddingBottom: spacing.xxl,
     gap: spacing.lg,
+  },
+  contentWithFooter: {
+    paddingBottom: spacing.lg,
+  },
+  header: {
+    paddingHorizontal: spacing.xl,
+    paddingTop: spacing.sm,
+  },
+  footer: {
+    paddingHorizontal: spacing.xl,
+    paddingTop: spacing.sm,
   },
   fill: {
     flex: 1,

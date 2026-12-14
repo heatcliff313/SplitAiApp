@@ -6,8 +6,10 @@ import {
   ScrollView,
   StyleSheet,
   Text,
+  Vibration,
   View,
 } from 'react-native';
+import Ionicons from '@expo/vector-icons/Ionicons';
 
 import { Badge } from '../components/Badge';
 import { Button } from '../components/Button';
@@ -15,6 +17,10 @@ import { Card } from '../components/Card';
 import { Notice } from '../components/Notice';
 import { Screen } from '../components/Screen';
 import { SectionTitle } from '../components/SectionTitle';
+import { Avatar } from '../components/ui/Avatar';
+import { Money } from '../components/ui/Money';
+import { Stepper } from '../components/ui/Stepper';
+import { StickyActionBar } from '../components/ui/StickyActionBar';
 import {
   getItemAssignments,
   syncItemAssignments,
@@ -31,17 +37,19 @@ import {
   type BillDetail,
 } from '../lib/bills';
 import { describeError, errorTitle, getErrorMessage, isNetworkError } from '../lib/errors';
-import { APP_BUILD } from '../lib/env';
 import { formatIDR } from '../lib/format';
+import { animateNextLayout } from '../lib/layout';
 import { getParticipants } from '../lib/participants';
 import type { BillItem, Participant } from '../lib/types';
-import { colors, radii, spacing, typography } from '../theme';
+import { colors, radii, shadows, spacing, typography } from '../theme';
 
 type AssignItemsScreenProps = {
   route: { params: { billId: string } };
   navigation: {
-    goBack: () => void;
-    navigate: (screen: 'SplitSummary', params: { billId: string }) => void;
+    navigate: (
+      screen: 'SplitSummary' | 'EditItems',
+      params: { billId: string },
+    ) => void;
   };
 };
 
@@ -56,12 +64,13 @@ export function AssignItemsScreen({ route, navigation }: AssignItemsScreenProps)
   const [loadError, setLoadError] = useState('');
   const [pickerItemId, setPickerItemId] = useState<string | null>(null);
   const [pickerSelection, setPickerSelection] = useState<string[]>([]);
+  const [quickAssignId, setQuickAssignId] = useState<string | null>(null);
+  const [filter, setFilter] = useState<'all' | 'unassigned'>('all');
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState('');
   const [saveDetail, setSaveDetail] = useState('');
   const [saveHeading, setSaveHeading] = useState('Penugasan gagal disimpan');
   const [queued, setQueued] = useState(false);
-  const [filter, setFilter] = useState<'all' | 'unassigned'>('all');
 
   const load = useCallback(async () => {
     setView('loading');
@@ -105,6 +114,7 @@ export function AssignItemsScreen({ route, navigation }: AssignItemsScreenProps)
   }, [participants]);
 
   const pickerItem = detail?.items.find((item) => item.id === pickerItemId) ?? null;
+  const quickParticipant = participants.find((p) => p.id === quickAssignId) ?? null;
 
   const assignedNames = (item: BillItem): string[] => {
     const ids = assignmentMap[item.id] ?? [];
@@ -117,28 +127,29 @@ export function AssignItemsScreen({ route, navigation }: AssignItemsScreenProps)
   const unassignedCount = unassignedItems.length;
   const visibleItems =
     detail && filter === 'unassigned' ? unassignedItems : detail?.items ?? [];
-  const calculateReason =
-    unassignedCount > 0
-      ? `${unassignedCount} item belum ditugaskan.`
-      : dirty
-        ? 'Simpan penugasan terlebih dahulu.'
-        : '';
+  const assignedCount = detail ? detail.items.length - unassignedCount : 0;
 
-  const totals = useMemo(() => {
-    if (!detail) return [];
-    return participants.map((participant) => {
-      let total = 0;
-      for (const item of detail.items) {
-        const ids = assignmentMap[item.id] ?? [];
-        if (ids.includes(participant.id) && ids.length > 0) {
-          total += item.lineTotal / ids.length;
-        }
-      }
-      return { participant, total: Math.round(total) };
+  const updateAssignment = (itemId: string, participantIds: string[]) => {
+    setAssignmentMap((current) => {
+      const next = { ...current };
+      if (participantIds.length === 0) delete next[itemId];
+      else next[itemId] = participantIds;
+      return next;
     });
-  }, [assignmentMap, detail, participants]);
+    setDirty(true);
+    animateNextLayout();
+  };
 
   const openPicker = (item: BillItem) => {
+    if (quickAssignId) {
+      const current = assignmentMap[item.id] ?? [];
+      const next = current.includes(quickAssignId)
+        ? current.filter((id) => id !== quickAssignId)
+        : [...current, quickAssignId];
+      updateAssignment(item.id, next);
+      Vibration.vibrate(8);
+      return;
+    }
     setPickerItemId(item.id);
     setPickerSelection(assignmentMap[item.id] ?? []);
   };
@@ -158,26 +169,32 @@ export function AssignItemsScreen({ route, navigation }: AssignItemsScreenProps)
 
   const savePicker = () => {
     if (!pickerItemId) return;
-
-    setAssignmentMap((current) => {
-      const next = { ...current };
-      if (pickerSelection.length === 0) {
-        delete next[pickerItemId];
-      } else {
-        next[pickerItemId] = [...pickerSelection];
-      }
-      return next;
-    });
-    setDirty(true);
+    updateAssignment(pickerItemId, pickerSelection);
     closePicker();
+  };
+
+  const assignAllToItem = (item: BillItem) => {
+    updateAssignment(
+      item.id,
+      participants.map((participant) => participant.id),
+    );
+    Vibration.vibrate(8);
   };
 
   const openNextUnassigned = () => {
     if (unassignedItems.length > 0) openPicker(unassignedItems[0]);
   };
 
-  const handleSave = async () => {
+  const handleSaveAndCalculate = async () => {
     if (!detail || saving) return;
+    if (participants.length < 2) {
+      setSaveError('Tambahkan minimal dua peserta sebelum menghitung.');
+      return;
+    }
+    if (unassignedCount > 0) {
+      setSaveError(`${unassignedCount} item belum ditugaskan.`);
+      return;
+    }
 
     setSaveError('');
     setSaveDetail('');
@@ -192,17 +209,10 @@ export function AssignItemsScreen({ route, navigation }: AssignItemsScreenProps)
     try {
       await syncItemAssignments(detail.bill.id, assignments);
       await clearAssignmentDraft(detail.bill.id);
-
-      const allAssigned = detail.items.every(
-        (item) => (assignmentMap[item.id]?.length ?? 0) > 0,
-      );
-      if (allAssigned && participants.length >= 2) {
-        void updateBillStatus(detail.bill.id, 'ready').catch(() => undefined);
-      }
-
+      await updateBillStatus(detail.bill.id, 'ready').catch(() => undefined);
       setSaving(false);
       setDirty(false);
-      navigation.goBack();
+      navigation.navigate('SplitSummary', { billId });
     } catch (error) {
       setSaving(false);
       setSaveError(getErrorMessage(error));
@@ -226,11 +236,11 @@ export function AssignItemsScreen({ route, navigation }: AssignItemsScreenProps)
 
   if (view === 'loading') {
     return (
-      <Screen>
-        <SectionTitle title="Bagikan item" subtitle="Memuat item dan peserta." />
+      <Screen safeTop={false} header={<Stepper steps={['Struk', 'Peserta', 'Bagi']} current={1} />}>
+        <SectionTitle title="Bagi Pesanan" subtitle="Memuat item dan peserta." />
         <Card>
           <View style={styles.loading} accessibilityLabel="Memuat penugasan item">
-            <ActivityIndicator size="large" color={colors.primary} />
+            <ActivityIndicator size="large" color={colors.accent} />
             <Text style={styles.helper}>Memuat penugasan...</Text>
           </View>
         </Card>
@@ -240,8 +250,8 @@ export function AssignItemsScreen({ route, navigation }: AssignItemsScreenProps)
 
   if (view === 'error' || !detail) {
     return (
-      <Screen>
-        <SectionTitle title="Bagikan item" />
+      <Screen safeTop={false} header={<Stepper steps={['Struk', 'Peserta', 'Bagi']} current={1} />}>
+        <SectionTitle title="Bagi Pesanan" />
         <Card title="Tidak dapat dimuat">
           <Notice tone="error" title="Penugasan gagal dimuat" message={loadError} />
           <Button label="Coba lagi" variant="secondary" onPress={() => void load()} />
@@ -256,10 +266,100 @@ export function AssignItemsScreen({ route, navigation }: AssignItemsScreenProps)
       : 0;
 
   return (
-    <Screen contentStyle={styles.screenContent}>
+    <Screen safeTop={false}
+      contentStyle={styles.content}
+      header={
+        <View>
+          <Stepper steps={['Struk', 'Peserta', 'Bagi']} current={1} />
+          <View style={styles.quickBar}>
+            <View style={styles.quickBarHeader}>
+              <Text style={styles.quickBarTitle}>
+                {quickParticipant
+                  ? `Quick assign: ${quickParticipant.name}`
+                  : 'Ketuk nama untuk quick-assign'}
+              </Text>
+              {quickParticipant ? (
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel="Selesai quick assign"
+                  onPress={() => setQuickAssignId(null)}
+                >
+                  <Text style={styles.quickDone}>Selesai</Text>
+                </Pressable>
+              ) : null}
+            </View>
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              contentContainerStyle={styles.quickPeople}
+            >
+              {participants.length === 0 ? (
+                <Text style={styles.helper}>Belum ada peserta.</Text>
+              ) : (
+                participants.map((participant) => {
+                  const active = participant.id === quickAssignId;
+                  return (
+                    <Pressable
+                      key={participant.id}
+                      accessibilityRole="button"
+                      accessibilityState={{ selected: active }}
+                      accessibilityLabel={`Quick assign ${participant.name}`}
+                      onPress={() =>
+                        setQuickAssignId((current) =>
+                          current === participant.id ? null : participant.id,
+                        )
+                      }
+                      style={styles.quickPerson}
+                    >
+                      <View
+                        style={[
+                          styles.quickAvatarRing,
+                          active ? styles.quickAvatarActive : null,
+                        ]}
+                      >
+                        <Avatar name={participant.name} size={36} />
+                      </View>
+                      <Text
+                        numberOfLines={1}
+                        style={[
+                          styles.quickPersonName,
+                          active ? styles.quickPersonActive : null,
+                        ]}
+                      >
+                        {participant.name}
+                      </Text>
+                    </Pressable>
+                  );
+                })
+              )}
+            </ScrollView>
+          </View>
+        </View>
+      }
+      footer={
+        <StickyActionBar>
+          <View style={styles.progressInfo}>
+            <Ionicons
+              name={unassignedCount === 0 ? 'checkmark-circle' : 'ellipse-outline'}
+              size={16}
+              color={unassignedCount === 0 ? colors.accent : colors.warning}
+            />
+            <Text style={styles.progressText}>
+              {assignedCount} dari {detail.items.length} item sudah terbagi
+            </Text>
+          </View>
+          <Button
+            label={queued ? 'Coba simpan & hitung' : 'Simpan & Hitung Ringkasan'}
+            loading={saving}
+            disabled={unassignedCount > 0 || participants.length < 2}
+            onPress={() => void handleSaveAndCalculate()}
+          />
+        </StickyActionBar>
+      }
+    >
       <SectionTitle
-        title="Bagikan item"
-        subtitle="Ketuk item lalu pilih satu atau beberapa peserta. Item bisa dibagi rata."
+        title="Bagi Pesanan"
+        subtitle="Ketuk nama di atas lalu ketuk item, atau ketuk item untuk memilih beberapa orang."
       />
 
       {draftLoaded ? (
@@ -281,10 +381,7 @@ export function AssignItemsScreen({ route, navigation }: AssignItemsScreenProps)
       <Card title="Status penugasan">
         <View style={styles.statusRow}>
           {unassignedCount > 0 ? (
-            <Badge
-              label={`${unassignedCount} item belum ditugaskan`}
-              tone="warning"
-            />
+            <Badge label={`${unassignedCount} item belum ditugaskan`} tone="warning" />
           ) : (
             <Badge label="Semua item sudah ditugaskan" tone="success" />
           )}
@@ -312,88 +409,99 @@ export function AssignItemsScreen({ route, navigation }: AssignItemsScreenProps)
         />
       </Card>
 
-      <Card title={`Item (${visibleItems.length})`}>
-        {visibleItems.length === 0 ? (
-          <Text style={styles.helper}>
-            {filter === 'unassigned'
-              ? 'Semua item sudah ditugaskan.'
-              : 'Belum ada item pada tagihan ini.'}
-          </Text>
-        ) : (
-          visibleItems.map((item) => {
-            const names = assignedNames(item);
-            return (
-              <Pressable
-                key={item.id}
-                testID={`assign-item-${item.id}`}
-                accessibilityRole="button"
-                accessibilityLabel={`${item.name}, ${
-                  names.length > 0 ? `dibagi ke ${names.join(', ')}` : 'belum ditugaskan'
-                }`}
-                onPress={() => openPicker(item)}
-                style={({ pressed }) => [styles.itemRow, pressed ? styles.itemRowPressed : null]}
-              >
-                <View style={styles.itemMain}>
-                  <View style={styles.itemTitleRow}>
-                    <Text style={styles.itemName}>{item.name}</Text>
-                    {names.length === 0 ? (
-                      <Badge label="Belum ditugaskan" tone="warning" />
-                    ) : null}
-                  </View>
+      {visibleItems.length === 0 ? (
+        <Notice
+          tone="success"
+          title="Semua item sudah ditugaskan"
+          message={
+            filter === 'unassigned'
+              ? 'Tidak ada item yang tersisa.'
+              : 'Belum ada item pada tagihan ini.'
+          }
+        />
+      ) : (
+        visibleItems.map((item) => {
+          const names = assignedNames(item);
+          const perPerson =
+            names.length > 0 ? Math.round(item.lineTotal / names.length) : 0;
+          return (
+            <Pressable
+              key={item.id}
+              testID={`assign-item-${item.id}`}
+              accessibilityRole="button"
+              accessibilityLabel={`${item.name}, ${
+                names.length > 0 ? `dibagi ke ${names.join(', ')}` : 'belum ditugaskan'
+              }`}
+              onPress={() => openPicker(item)}
+              style={({ pressed }) => [
+                styles.itemCard,
+                names.length === 0 ? styles.itemCardUnassigned : null,
+                pressed ? styles.itemCardPressed : null,
+              ]}
+            >
+              <View style={styles.itemTop}>
+                <View style={styles.itemText}>
+                  <Text style={styles.itemName}>{item.name}</Text>
                   <Text style={styles.itemMeta}>
                     {item.qty} x {formatIDR(item.unitPrice)}
                   </Text>
-                  {names.length > 0 ? (
-                    <View style={styles.nameBadges}>
-                      {names.map((name) => (
-                        <Badge key={`${item.id}-${name}`} label={name} />
+                </View>
+                <Money value={item.lineTotal} size={15} weight="800" />
+              </View>
+
+              <View style={styles.itemBottom}>
+                {names.length === 0 ? (
+                  <Badge label="Belum ditugaskan" tone="warning" />
+                ) : (
+                  <View style={styles.assigneeRow}>
+                    <View style={styles.avatarStack}>
+                      {names.slice(0, 4).map((name, index) => (
+                        <View
+                          key={`${item.id}-${name}-${index}`}
+                          style={[styles.avatarWrap, index > 0 ? styles.avatarOverlap : null]}
+                        >
+                          <Avatar name={name} size={24} />
+                        </View>
                       ))}
                     </View>
-                  ) : null}
+                    {names.length > 1 ? (
+                      <Badge
+                        label={`Dibagi ${names.length} orang · @${formatIDR(perPerson)}`}
+                        tone="success"
+                      />
+                    ) : null}
+                  </View>
+                )}
+                <View style={styles.itemActions}>
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel={`Bagi rata semua item ${item.name}`}
+                    onPress={() => assignAllToItem(item)}
+                    style={styles.itemAction}
+                  >
+                    <Ionicons name="people-outline" size={14} color={colors.accentPressed} />
+                    <Text style={styles.itemActionText}>Bagi Rata Semua</Text>
+                  </Pressable>
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel={`Edit item ${item.name}`}
+                    onPress={() => navigation.navigate('EditItems', { billId })}
+                    style={styles.iconAction}
+                  >
+                    <Ionicons name="create-outline" size={16} color={colors.textMuted} />
+                  </Pressable>
                 </View>
-                <Text style={styles.itemTotal}>{formatIDR(item.lineTotal)}</Text>
-              </Pressable>
-            );
-          })
-        )}
-      </Card>
-
-      <Card title="Total sementara">
-        {totals.length === 0 ? (
-          <Text style={styles.helper}>Belum ada peserta.</Text>
-        ) : (
-          totals.map(({ participant, total }) => (
-            <View key={participant.id} style={styles.totalRow}>
-              <Text style={styles.totalName}>{participant.name}</Text>
-              <Text style={styles.totalValue}>{formatIDR(total)}</Text>
-            </View>
-          ))
-        )}
-        <Text style={styles.helper}>
-          Subtotal sementara, belum termasuk pajak, biaya layanan, dan diskon.
-        </Text>
-      </Card>
-
-      <Card title="Hitung pembagian">
-        {calculateReason ? (
-          <Notice
-            tone="warning"
-            title="Belum siap dihitung"
-            message={calculateReason}
-          />
-        ) : null}
-        <Button
-          label="Hitung pembagian"
-          disabled={Boolean(calculateReason)}
-          onPress={() => navigation.navigate('SplitSummary', { billId })}
-        />
-      </Card>
+              </View>
+            </Pressable>
+          );
+        })
+      )}
 
       {dirty ? (
         <Notice
           tone="info"
           title="Belum disimpan"
-          message="Tekan Simpan penugasan agar pembagian item tersimpan."
+          message="Tekan Simpan & Hitung Ringkasan untuk menyimpan dan melanjutkan."
         />
       ) : null}
 
@@ -411,15 +519,6 @@ export function AssignItemsScreen({ route, navigation }: AssignItemsScreenProps)
           ) : null}
         </View>
       ) : null}
-
-      <Button
-        label={queued ? 'Coba simpan' : 'Simpan penugasan'}
-        loading={saving}
-        disabled={participants.length === 0}
-        onPress={() => void handleSave()}
-      />
-      <Button label="Batal" variant="ghost" onPress={navigation.goBack} />
-      <Text style={styles.buildTag}>Build {APP_BUILD}</Text>
 
       <Modal
         visible={pickerItem !== null}
@@ -474,6 +573,7 @@ export function AssignItemsScreen({ route, navigation }: AssignItemsScreenProps)
                         <View style={[styles.checkbox, selected ? styles.checkboxOn : null]}>
                           {selected ? <Text style={styles.checkmark}>✓</Text> : null}
                         </View>
+                        <Avatar name={participant.name} size={30} />
                         <Text style={styles.optionName}>{participant.name}</Text>
                       </Pressable>
                     );
@@ -512,8 +612,8 @@ export function AssignItemsScreen({ route, navigation }: AssignItemsScreenProps)
 }
 
 const styles = StyleSheet.create({
-  screenContent: {
-    paddingBottom: 120,
+  content: {
+    paddingBottom: spacing.lg,
   },
   loading: {
     alignItems: 'center',
@@ -525,6 +625,57 @@ const styles = StyleSheet.create({
     fontSize: typography.small,
     lineHeight: 20,
     color: colors.textMuted,
+  },
+  quickBar: {
+    paddingHorizontal: spacing.xl,
+    paddingTop: spacing.xs,
+    paddingBottom: spacing.md,
+    gap: spacing.sm,
+    backgroundColor: colors.background,
+  },
+  quickBarHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  quickBarTitle: {
+    fontSize: typography.tiny,
+    fontWeight: '700',
+    color: colors.textMuted,
+  },
+  quickDone: {
+    fontSize: typography.tiny,
+    fontWeight: '800',
+    color: colors.accentPressed,
+  },
+  quickPeople: {
+    gap: spacing.md,
+    alignItems: 'center',
+  },
+  quickPerson: {
+    width: 56,
+    alignItems: 'center',
+    gap: 4,
+  },
+  quickAvatarRing: {
+    padding: 2,
+    borderRadius: 99,
+    borderWidth: 2,
+    borderColor: 'transparent',
+  },
+  quickAvatarActive: {
+    borderColor: colors.accent,
+    backgroundColor: colors.accentSoft,
+  },
+  quickPersonName: {
+    maxWidth: 56,
+    fontSize: 10,
+    color: colors.textMuted,
+    fontWeight: '600',
+  },
+  quickPersonActive: {
+    color: colors.accentPressed,
+    fontWeight: '800',
   },
   statusRow: {
     flexDirection: 'row',
@@ -539,62 +690,91 @@ const styles = StyleSheet.create({
   filterButton: {
     flex: 1,
   },
-  itemRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
+  itemCard: {
+    ...shadows.card,
+    backgroundColor: colors.surface,
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: radii.lg,
+    padding: spacing.lg,
     gap: spacing.md,
-    paddingVertical: spacing.md,
-    borderBottomWidth: 1,
-    borderBottomColor: colors.border,
   },
-  itemRowPressed: {
-    opacity: 0.7,
+  itemCardUnassigned: {
+    borderStyle: 'dashed',
+    borderColor: '#FCD34D',
+    backgroundColor: '#FFFDF5',
   },
-  itemMain: {
-    flex: 1,
-    gap: spacing.xs,
+  itemCardPressed: {
+    opacity: 0.82,
   },
-  itemTitleRow: {
+  itemTop: {
     flexDirection: 'row',
-    alignItems: 'center',
+    alignItems: 'flex-start',
+    justifyContent: 'space-between',
     gap: spacing.sm,
-    flexWrap: 'wrap',
+  },
+  itemText: {
+    flex: 1,
+    gap: 2,
   },
   itemName: {
     fontSize: typography.body,
-    fontWeight: '600',
+    fontWeight: '700',
     color: colors.text,
-    flexShrink: 1,
   },
   itemMeta: {
     fontSize: typography.tiny,
     color: colors.textMuted,
   },
-  nameBadges: {
+  itemBottom: {
+    gap: spacing.sm,
+  },
+  assigneeRow: {
     flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
     flexWrap: 'wrap',
-    gap: spacing.xs,
   },
-  itemTotal: {
-    fontSize: typography.small,
-    fontWeight: '700',
-    color: colors.text,
+  avatarStack: {
+    flexDirection: 'row',
+    alignItems: 'center',
   },
-  totalRow: {
+  avatarWrap: {
+    borderWidth: 2,
+    borderColor: colors.surface,
+    borderRadius: 99,
+  },
+  avatarOverlap: {
+    marginLeft: -6,
+  },
+  itemActions: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    minHeight: 30,
   },
-  totalName: {
-    fontSize: typography.small,
-    color: colors.text,
+  itemAction: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    paddingVertical: spacing.xs,
   },
-  totalValue: {
-    fontSize: typography.small,
+  itemActionText: {
+    fontSize: typography.tiny,
     fontWeight: '700',
-    color: colors.text,
+    color: colors.accentPressed,
+  },
+  iconAction: {
+    padding: spacing.xs,
+  },
+  progressInfo: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.xs,
+  },
+  progressText: {
+    fontSize: typography.tiny,
+    color: colors.textMuted,
+    fontWeight: '600',
   },
   saveError: {
     gap: spacing.xs,
@@ -602,11 +782,6 @@ const styles = StyleSheet.create({
   errorDetail: {
     fontSize: typography.tiny,
     color: colors.textMuted,
-  },
-  buildTag: {
-    fontSize: typography.tiny,
-    color: colors.textMuted,
-    textAlign: 'center',
   },
   modalRoot: {
     flex: 1,
@@ -618,13 +793,13 @@ const styles = StyleSheet.create({
     left: 0,
     right: 0,
     bottom: 0,
-    backgroundColor: 'rgba(28, 25, 23, 0.45)',
+    backgroundColor: 'rgba(15, 23, 42, 0.45)',
   },
   sheet: {
     maxHeight: '82%',
     backgroundColor: colors.background,
-    borderTopLeftRadius: radii.lg,
-    borderTopRightRadius: radii.lg,
+    borderTopLeftRadius: radii.xl,
+    borderTopRightRadius: radii.xl,
     padding: spacing.lg,
     gap: spacing.md,
   },
@@ -663,8 +838,8 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   checkboxOn: {
-    backgroundColor: colors.primary,
-    borderColor: colors.primary,
+    backgroundColor: colors.accent,
+    borderColor: colors.accent,
   },
   checkmark: {
     color: '#FFFFFF',

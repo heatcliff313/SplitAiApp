@@ -63,15 +63,15 @@ function paletteFor(variant: ButtonVariant) {
     case 'ghost':
       return {
         background: 'transparent',
-        pressed: colors.surfaceMuted,
+        pressed: colors.accentSoft,
         border: 'transparent',
-        label: colors.primary,
+        label: colors.accentPressed,
       };
     case 'danger':
       return {
         background: colors.dangerSoft,
-        pressed: '#FECACA',
-        border: '#FCA5A5',
+        pressed: '#FEE2E2',
+        border: '#FECACA',
         label: colors.danger,
       };
     default:
@@ -86,18 +86,20 @@ function paletteFor(variant: ButtonVariant) {
 
 const styles = StyleSheet.create({
   base: {
-    minHeight: 48,
+    minHeight: 52,
     borderRadius: radii.md,
     borderWidth: 1,
     paddingHorizontal: spacing.lg,
+    paddingVertical: spacing.sm,
     alignItems: 'center',
     justifyContent: 'center',
   },
   label: {
     fontSize: typography.body,
     fontWeight: '700',
+    letterSpacing: -0.1,
   },
   disabled: {
-    opacity: 0.55,
+    opacity: 0.5,
   },
 });

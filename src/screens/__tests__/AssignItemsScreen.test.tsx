@@ -95,7 +95,6 @@ const metrics = {
   insets: { top: 47, left: 0, right: 0, bottom: 34 },
 };
 
-const goBack = jest.fn();
 const navigate = jest.fn();
 
 function renderScreen() {
@@ -103,7 +102,7 @@ function renderScreen() {
     <SafeAreaProvider initialMetrics={metrics}>
       <AssignItemsScreen
         route={{ params: { billId: 'bill-1' } }}
-        navigation={{ goBack, navigate }}
+        navigation={{ navigate }}
       />
     </SafeAreaProvider>,
   );
@@ -122,13 +121,14 @@ beforeEach(() => {
 });
 
 describe('AssignItemsScreen', () => {
-  it('menampilkan item belum ditugaskan dan total sementara', async () => {
+  it('menampilkan item, progres, dan quick assign', async () => {
     await renderScreen();
 
     expect(await screen.findByText('Nasi Goreng')).toBeOnTheScreen();
     expect(screen.getByText('1 item belum ditugaskan')).toBeOnTheScreen();
     expect(screen.getAllByText('Rp 50.000').length).toBeGreaterThan(0);
-    expect(screen.getByText('Rp 0')).toBeOnTheScreen();
+    expect(screen.getByText('1 dari 2 item sudah terbagi')).toBeOnTheScreen();
+    expect(screen.getByLabelText('Quick assign Andi')).toBeOnTheScreen();
   });
 
   it('memfilter item yang belum ditugaskan', async () => {
@@ -156,17 +156,17 @@ describe('AssignItemsScreen', () => {
     expect(screen.getAllByText('Es Teh').length).toBeGreaterThan(0);
   });
 
-  it('menonaktifkan hitung pembagian selama ada item belum ditugaskan', async () => {
+  it('menonaktifkan simpan selama ada item belum ditugaskan', async () => {
     await renderScreen();
     expect(await screen.findByText('Nasi Goreng')).toBeOnTheScreen();
 
     expect(
-      screen.getByRole('button', { name: 'Hitung pembagian' }),
+      screen.getByRole('button', { name: 'Simpan & Hitung Ringkasan' }),
     ).toBeDisabled();
-    expect(screen.getByText('1 item belum ditugaskan.')).toBeOnTheScreen();
+    expect(screen.getByText('1 dari 2 item sudah terbagi')).toBeOnTheScreen();
   });
 
-  it('mengaktifkan hitung pembagian setelah semua item ditugaskan', async () => {
+  it('menyimpan lalu membuka ringkasan setelah semua item ditugaskan', async () => {
     getAssignmentsMock.mockResolvedValue({
       'item-1': ['p1'],
       'item-2': ['p1', 'p2'],
@@ -175,12 +175,16 @@ describe('AssignItemsScreen', () => {
     await renderScreen();
     expect(await screen.findByText('Semua item sudah ditugaskan')).toBeOnTheScreen();
 
-    const calculate = screen.getByRole('button', { name: 'Hitung pembagian' });
+    const calculate = screen.getByRole('button', {
+      name: 'Simpan & Hitung Ringkasan',
+    });
     expect(calculate).not.toBeDisabled();
 
     await fireEvent.press(calculate);
 
-    expect(navigate).toHaveBeenCalledWith('SplitSummary', { billId: 'bill-1' });
+    await waitFor(() => {
+      expect(navigate).toHaveBeenCalledWith('SplitSummary', { billId: 'bill-1' });
+    });
   });
 
   it('menugaskan item ke beberapa peserta dengan pembagian rata', async () => {
@@ -198,9 +202,9 @@ describe('AssignItemsScreen', () => {
     await fireEvent.press(screen.getByText('Simpan item'));
 
     expect(screen.getByText('Belum disimpan')).toBeOnTheScreen();
-    expect(screen.getByText('Rp 55.000')).toBeOnTheScreen();
+    expect(screen.getByText(/Dibagi 2 orang/)).toBeOnTheScreen();
 
-    await fireEvent.press(screen.getByText('Simpan penugasan'));
+    await fireEvent.press(screen.getByText('Simpan & Hitung Ringkasan'));
 
     await waitFor(() => {
       expect(syncMock).toHaveBeenCalledWith('bill-1', [
@@ -209,20 +213,24 @@ describe('AssignItemsScreen', () => {
       ]);
     });
     expect(clearDraftMock).toHaveBeenCalledWith('bill-1');
-    expect(goBack).toHaveBeenCalled();
+    expect(navigate).toHaveBeenCalledWith('SplitSummary', { billId: 'bill-1' });
   });
 
   it('menyimpan penugasan ke antrean saat koneksi terputus', async () => {
+    getAssignmentsMock.mockResolvedValue({
+      'item-1': ['p1'],
+      'item-2': ['p1', 'p2'],
+    });
     syncMock.mockRejectedValue(new Error('Network request failed'));
     await renderScreen();
     expect(await screen.findByText('Nasi Goreng')).toBeOnTheScreen();
 
-    await fireEvent.press(screen.getByText('Simpan penugasan'));
+    await fireEvent.press(screen.getByText('Simpan & Hitung Ringkasan'));
 
     expect(await screen.findByText('Menunggu koneksi')).toBeOnTheScreen();
     expect(saveDraftMock).toHaveBeenCalledWith('bill-1', [
       { itemId: 'item-1', participantIds: ['p1'] },
-      { itemId: 'item-2', participantIds: [] },
+      { itemId: 'item-2', participantIds: ['p1', 'p2'] },
     ]);
   });
 
@@ -249,7 +257,7 @@ describe('AssignItemsScreen', () => {
 
     expect(await screen.findByText('Belum ada peserta')).toBeOnTheScreen();
     expect(
-      screen.getByRole('button', { name: 'Simpan penugasan' }),
+      screen.getByRole('button', { name: 'Simpan & Hitung Ringkasan' }),
     ).toBeDisabled();
   });
 });

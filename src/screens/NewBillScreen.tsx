@@ -1,5 +1,14 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, AppState, Image, StyleSheet, Text, View } from 'react-native';
+import {
+  ActivityIndicator,
+  Animated,
+  AppState,
+  Image,
+  StyleSheet,
+  Text,
+  View,
+} from 'react-native';
+import Ionicons from '@expo/vector-icons/Ionicons';
 
 import { Badge } from '../components/Badge';
 import { Button } from '../components/Button';
@@ -7,6 +16,7 @@ import { Card } from '../components/Card';
 import { Notice } from '../components/Notice';
 import { Screen } from '../components/Screen';
 import { SectionTitle } from '../components/SectionTitle';
+import { Stepper } from '../components/ui/Stepper';
 import type { ExtractionResponse } from '../lib/bills';
 import {
   describeError,
@@ -90,6 +100,30 @@ export function NewBillScreen({ onExtracted }: NewBillScreenProps = {}) {
   }, []);
 
   const processing = stage === 'uploading' || stage === 'reading' || stage === 'saving';
+  const pulse = useRef(new Animated.Value(0.45)).current;
+
+  useEffect(() => {
+    if (!processing) {
+      pulse.setValue(0.45);
+      return;
+    }
+    const loop = Animated.loop(
+      Animated.sequence([
+        Animated.timing(pulse, {
+          toValue: 1,
+          duration: 700,
+          useNativeDriver: true,
+        }),
+        Animated.timing(pulse, {
+          toValue: 0.45,
+          duration: 700,
+          useNativeDriver: true,
+        }),
+      ]),
+    );
+    loop.start();
+    return () => loop.stop();
+  }, [processing, pulse]);
 
   const resetFlow = () => {
     billIdRef.current = null;
@@ -235,7 +269,7 @@ export function NewBillScreen({ onExtracted }: NewBillScreenProps = {}) {
   const uncertainCount = result?.meta?.uncertainCount ?? 0;
 
   return (
-    <Screen>
+    <Screen safeTop={false} header={<Stepper steps={['Struk', 'Peserta', 'Bagi']} current={0} />}>
       <SectionTitle
         title="Unggah struk"
         subtitle="Ambil foto struk yang terang dan tidak terpotong. Foto diperkecil dan dibersihkan dari metadata sebelum diunggah."
@@ -290,25 +324,35 @@ export function NewBillScreen({ onExtracted }: NewBillScreenProps = {}) {
           ) : null}
         </Card>
       ) : (
-        <Card title="Pilih sumber foto">
-          <Text style={styles.helper}>
-            Kamera diminta hanya saat Anda memilihnya. Jika izin ditolak, galeri tetap tersedia.
-          </Text>
-          <Button
-            label="Ambil dengan kamera"
-            loading={busy === 'camera'}
-            disabled={loading}
-            onPress={() => void pick('camera')}
-            accessibilityHint="Meminta izin kamera lalu membuka kamera perangkat."
-          />
-          <Button
-            label="Pilih dari galeri"
-            variant="secondary"
-            loading={busy === 'library'}
-            disabled={loading}
-            onPress={() => void pick('library')}
-            accessibilityHint="Membuka galeri foto perangkat."
-          />
+        <Card>
+          <View style={styles.dropzone}>
+            <View style={styles.dropIcon}>
+              <Ionicons name="cloud-upload-outline" size={28} color={colors.accentPressed} />
+            </View>
+            <Text style={styles.dropTitle}>Foto struk kamu</Text>
+            <Text style={styles.helper}>
+              Ambil foto baru atau pilih dari galeri. Izin kamera diminta hanya saat diperlukan.
+            </Text>
+            <View style={styles.dropActions}>
+              <Button
+                label="Ambil dengan kamera"
+                loading={busy === 'camera'}
+                disabled={loading}
+                onPress={() => void pick('camera')}
+                accessibilityHint="Meminta izin kamera lalu membuka kamera perangkat."
+                style={styles.dropAction}
+              />
+              <Button
+                label="Pilih dari galeri"
+                variant="secondary"
+                loading={busy === 'library'}
+                disabled={loading}
+                onPress={() => void pick('library')}
+                accessibilityHint="Membuka galeri foto perangkat."
+                style={styles.dropAction}
+              />
+            </View>
+          </View>
         </Card>
       )}
 
@@ -322,6 +366,12 @@ export function NewBillScreen({ onExtracted }: NewBillScreenProps = {}) {
 
       {processing ? (
         <Card title="Membaca struk">
+          <Animated.View
+            style={[
+              styles.scanBar,
+              { opacity: pulse, transform: [{ scaleX: pulse }] },
+            ]}
+          />
           {PROGRESS_STEPS.map((step, index) => {
             const state =
               index < currentStep ? 'selesai' : index === currentStep ? 'berjalan' : 'menunggu';
@@ -431,6 +481,46 @@ const styles = StyleSheet.create({
     fontSize: typography.small,
     lineHeight: 20,
     color: colors.textMuted,
+  },
+  dropzone: {
+    alignItems: 'center',
+    gap: spacing.sm,
+    borderWidth: 1,
+    borderStyle: 'dashed',
+    borderColor: '#CBD5E1',
+    borderRadius: radii.lg,
+    backgroundColor: '#F8FAFC',
+    padding: spacing.xl,
+  },
+  dropIcon: {
+    width: 60,
+    height: 60,
+    borderRadius: 30,
+    backgroundColor: colors.accentSoft,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: spacing.xs,
+  },
+  dropTitle: {
+    fontSize: typography.subheading,
+    fontWeight: '800',
+    color: colors.text,
+    letterSpacing: -0.2,
+  },
+  dropActions: {
+    flexDirection: 'row',
+    gap: spacing.sm,
+    width: '100%',
+    marginTop: spacing.sm,
+  },
+  dropAction: {
+    flex: 1,
+  },
+  scanBar: {
+    height: 6,
+    borderRadius: 3,
+    backgroundColor: colors.accent,
+    alignSelf: 'stretch',
   },
   previewFrame: {
     height: 260,

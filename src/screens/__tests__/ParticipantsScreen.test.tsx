@@ -5,9 +5,11 @@ import { ParticipantsScreen } from '../ParticipantsScreen';
 import { getBillDetail, type BillDetail } from '../../lib/bills';
 import {
   getAssignedItemCount,
+  getParticipantDirectory,
   getParticipants,
   syncParticipants,
 } from '../../lib/participants';
+import { getSettings } from '../../lib/settings';
 import {
   clearParticipantDraft,
   getParticipantDraft,
@@ -22,6 +24,11 @@ jest.mock('../../lib/participants', () => ({
   getParticipants: jest.fn(),
   syncParticipants: jest.fn(),
   getAssignedItemCount: jest.fn(),
+  getParticipantDirectory: jest.fn(),
+}));
+
+jest.mock('../../lib/settings', () => ({
+  getSettings: jest.fn(),
 }));
 
 jest.mock('../../lib/participantDrafts', () => ({
@@ -34,6 +41,10 @@ const getDetailMock = getBillDetail as jest.MockedFunction<typeof getBillDetail>
 const getParticipantsMock = getParticipants as jest.MockedFunction<typeof getParticipants>;
 const syncMock = syncParticipants as jest.MockedFunction<typeof syncParticipants>;
 const countMock = getAssignedItemCount as jest.MockedFunction<typeof getAssignedItemCount>;
+const directoryMock = getParticipantDirectory as jest.MockedFunction<
+  typeof getParticipantDirectory
+>;
+const settingsMock = getSettings as jest.MockedFunction<typeof getSettings>;
 const getDraftMock = getParticipantDraft as jest.MockedFunction<typeof getParticipantDraft>;
 const saveDraftMock = saveParticipantDraft as jest.MockedFunction<typeof saveParticipantDraft>;
 const clearDraftMock = clearParticipantDraft as jest.MockedFunction<typeof clearParticipantDraft>;
@@ -92,6 +103,12 @@ beforeEach(() => {
   getParticipantsMock.mockResolvedValue(participants);
   syncMock.mockResolvedValue(participants);
   countMock.mockResolvedValue(3);
+  directoryMock.mockResolvedValue({});
+  settingsMock.mockResolvedValue({
+    defaultRoundIncrement: 0,
+    paymentNote: '',
+    savedContacts: [],
+  });
   getDraftMock.mockResolvedValue(null);
   saveDraftMock.mockResolvedValue();
   clearDraftMock.mockResolvedValue();

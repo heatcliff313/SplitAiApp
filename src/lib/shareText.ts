@@ -13,6 +13,8 @@ export type ShareTextInput = {
   participants: ShareTextParticipant[];
   mode: SplitRoundingMode;
   roundingDifference: number;
+  roundIncrement?: number;
+  paymentNote?: string;
 };
 
 export function buildShareText(input: ShareTextInput): string {
@@ -21,7 +23,11 @@ export function buildShareText(input: ShareTextInput): string {
     `Rekap tagihan${title ? ` — ${title}` : ''}`,
     formatDateID(input.billDate),
     `Total tagihan: ${formatIDR(input.billTotal)}`,
-    `Nominal: ${input.mode === 'round' ? 'bulat ke atas Rp500' : 'apa adanya'}`,
+    `Nominal: ${
+      input.mode === 'round'
+        ? `bulat ke atas ${formatIDR(input.roundIncrement ?? 500)}`
+        : 'apa adanya'
+    }`,
     '',
   ];
 
@@ -38,8 +44,13 @@ export function buildShareText(input: ShareTextInput): string {
     lines.push(`Selisih pembulatan: ${formatIDR(input.roundingDifference)}`);
   }
 
+  if (input.paymentNote?.trim()) {
+    lines.push('');
+    lines.push(`Transfer ke: ${input.paymentNote.trim()}`);
+  }
+
   lines.push('');
-  lines.push('Dibagi dengan SplitApp.');
+  lines.push('Dibagi dengan PatunganAI.');
 
   return lines.join('\n');
 }

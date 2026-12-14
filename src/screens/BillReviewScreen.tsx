@@ -8,6 +8,7 @@ import { Card } from '../components/Card';
 import { Notice } from '../components/Notice';
 import { Screen } from '../components/Screen';
 import { SectionTitle } from '../components/SectionTitle';
+import { Stepper } from '../components/ui/Stepper';
 import {
   deleteBill,
   deleteReceipt,
@@ -51,6 +52,7 @@ export function BillReviewScreen({ route, navigation }: BillReviewScreenProps) {
   const [deleteDetail, setDeleteDetail] = useState('');
   const [deleteQueued, setDeleteQueued] = useState(false);
   const [photoRetryPath, setPhotoRetryPath] = useState<string | null>(null);
+  const flowHeader = <Stepper steps={['Struk', 'Peserta', 'Bagi']} current={0} />;
 
   const load = useCallback(async () => {
     setState({ status: 'loading' });
@@ -123,7 +125,7 @@ export function BillReviewScreen({ route, navigation }: BillReviewScreenProps) {
 
   if (state.status === 'loading') {
     return (
-      <Screen>
+      <Screen safeTop={false} header={flowHeader}>
         <SectionTitle title="Hasil struk" subtitle="Memuat item dan biaya yang tersimpan." />
         <Card>
           <View style={styles.loading} accessibilityLabel="Memuat hasil struk">
@@ -137,7 +139,7 @@ export function BillReviewScreen({ route, navigation }: BillReviewScreenProps) {
 
   if (state.status === 'error') {
     return (
-      <Screen>
+      <Screen safeTop={false} header={flowHeader}>
         <SectionTitle title="Hasil struk" />
         <Card title="Tidak dapat dimuat">
           <Notice tone="error" title="Hasil struk gagal dimuat" message={state.message} />
@@ -158,7 +160,7 @@ export function BillReviewScreen({ route, navigation }: BillReviewScreenProps) {
     bill.status === 'draft' ? 'Draf' : bill.status === 'ready' ? 'Siap' : 'Dibagikan';
 
   return (
-    <Screen>
+    <Screen safeTop={false} header={flowHeader}>
       <SectionTitle
         title="Hasil struk"
         subtitle="Periksa item dan biaya sebelum menentukan siapa memesan apa."
