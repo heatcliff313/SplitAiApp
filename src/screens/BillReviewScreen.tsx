@@ -1,5 +1,6 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useState } from 'react';
 import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
+import { useFocusEffect } from '@react-navigation/native';
 
 import { Badge } from '../components/Badge';
 import { Button } from '../components/Button';
@@ -15,6 +16,9 @@ import { colors, spacing, typography } from '../theme';
 
 type BillReviewScreenProps = {
   route: { params: { billId: string } };
+  navigation: {
+    navigate: (screen: 'EditItems', params: { billId: string }) => void;
+  };
 };
 
 type ViewState =
@@ -22,7 +26,7 @@ type ViewState =
   | { status: 'ready'; detail: BillDetail }
   | { status: 'error'; message: string };
 
-export function BillReviewScreen({ route }: BillReviewScreenProps) {
+export function BillReviewScreen({ route, navigation }: BillReviewScreenProps) {
   const { billId } = route.params;
   const [state, setState] = useState<ViewState>({ status: 'loading' });
 
@@ -36,9 +40,11 @@ export function BillReviewScreen({ route }: BillReviewScreenProps) {
     }
   }, [billId]);
 
-  useEffect(() => {
-    void load();
-  }, [load]);
+  useFocusEffect(
+    useCallback(() => {
+      void load();
+    }, [load]),
+  );
 
   if (state.status === 'loading') {
     return (
@@ -134,9 +140,15 @@ export function BillReviewScreen({ route }: BillReviewScreenProps) {
         </Card>
       )}
 
+      <Button
+        label="Edit item"
+        variant="secondary"
+        onPress={() => navigation.navigate('EditItems', { billId })}
+      />
+
       <Text style={styles.footer}>
-        Angka bertanda Periksa berasal dari bacaan AI. Koreksi item akan tersedia pada tahap
-        berikutnya.
+        Angka bertanda Periksa berasal dari bacaan AI. Setelah item diedit, penanda keraguan
+        dibersihkan.
       </Text>
     </Screen>
   );

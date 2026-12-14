@@ -8,9 +8,11 @@ import {
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
+import { processItemDrafts } from './src/lib/itemDrafts';
 import { processPendingUploads } from './src/lib/pendingUploads';
 import type { RootStackParamList } from './src/navigation/types';
 import { BillReviewScreen } from './src/screens/BillReviewScreen';
+import { EditItemsScreen } from './src/screens/EditItemsScreen';
 import { HomeScreen } from './src/screens/HomeScreen';
 import { NewBillScreen } from './src/screens/NewBillScreen';
 import { colors } from './src/theme';
@@ -41,6 +43,7 @@ export default function App() {
   useEffect(() => {
     const run = () => {
       void processPendingUploads();
+      void processItemDrafts();
     };
 
     run();
@@ -72,6 +75,11 @@ export default function App() {
             name="BillReview"
             component={BillReviewScreen}
             options={{ title: 'Hasil struk' }}
+          />
+          <Stack.Screen
+            name="EditItems"
+            component={EditItemsScreen}
+            options={{ title: 'Edit item' }}
           />
         </Stack.Navigator>
       </NavigationContainer>

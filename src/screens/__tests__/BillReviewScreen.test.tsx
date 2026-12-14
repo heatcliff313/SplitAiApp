@@ -4,6 +4,14 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { BillReviewScreen } from '../BillReviewScreen';
 import { getBillDetail, type BillDetail } from '../../lib/bills';
 
+jest.mock('@react-navigation/native', () => ({
+  ...jest.requireActual('@react-navigation/native'),
+  useFocusEffect: (effect: () => void) => {
+    const React = jest.requireActual('react');
+    React.useEffect(effect, [effect]);
+  },
+}));
+
 jest.mock('../../lib/bills', () => ({
   getBillDetail: jest.fn(),
 }));
@@ -56,16 +64,22 @@ const metrics = {
   insets: { top: 47, left: 0, right: 0, bottom: 34 },
 };
 
+const navigate = jest.fn();
+
 function renderScreen() {
   return render(
     <SafeAreaProvider initialMetrics={metrics}>
-      <BillReviewScreen route={{ params: { billId: 'bill-1' } }} />
+      <BillReviewScreen
+        route={{ params: { billId: 'bill-1' } }}
+        navigation={{ navigate }}
+      />
     </SafeAreaProvider>,
   );
 }
 
 beforeEach(() => {
   jest.clearAllMocks();
+  navigate.mockClear();
   getDetailMock.mockResolvedValue(detail);
 });
 
@@ -91,6 +105,15 @@ describe('BillReviewScreen', () => {
 
     expect(await screen.findByText('Total tidak cocok')).toBeOnTheScreen();
     expect(screen.getByText(/sedangkan total struk Rp 100.000/)).toBeOnTheScreen();
+  });
+
+  it('membuka editor item dari layar hasil', async () => {
+    await renderScreen();
+
+    expect(await screen.findByText('Warung Sederhana')).toBeOnTheScreen();
+    await fireEvent.press(screen.getByText('Edit item'));
+
+    expect(navigate).toHaveBeenCalledWith('EditItems', { billId: 'bill-1' });
   });
 
   it('menampilkan keadaan kosong tanpa item', async () => {

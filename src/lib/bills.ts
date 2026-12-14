@@ -20,6 +20,12 @@ export type BillDetail = {
   items: BillItem[];
 };
 
+export type EditableBillItem = {
+  name: string;
+  qty: number;
+  unitPrice: number;
+};
+
 export class ReceiptServiceError extends Error {
   constructor(
     readonly code: string,
@@ -203,46 +209,12 @@ export async function requestExtraction(billId: string): Promise<ExtractionRespo
   return { extraction, meta: result.data?.meta };
 }
 
-export async function saveExtraction(
+async function saveBillPayload(
   billId: string,
-  extraction: ReceiptExtraction,
-  meta?: ExtractionMeta,
+  payload: Record<string, unknown>,
+  failureMessage: string,
 ): Promise<void> {
   const client = requireSupabase();
-
-  if (extraction.items.length === 0) {
-    throw new ReceiptServiceError(
-      'EXTRACTION_EMPTY',
-      422,
-      'Tidak ada item yang dapat disimpan.',
-    );
-  }
-
-  const subtotal = extraction.items.reduce(
-    (sum, item) => sum + item.qty * item.unitPrice,
-    0,
-  );
-
-  const uncertainPositions = extraction.items
-    .map((item, index) => (item.uncertain ? index : -1))
-    .filter((index) => index >= 0);
-
-  const payload = {
-    title: extraction.title ?? null,
-    billDate: extraction.billDate ?? null,
-    subtotal,
-    discount: extraction.discount,
-    serviceCharge: extraction.serviceCharge,
-    tax: extraction.tax,
-    total: extraction.total,
-    items: extraction.items.map((item) => ({
-      name: item.name,
-      qty: item.qty,
-      unitPrice: item.unitPrice,
-    })),
-    aiMeta: { ...(meta ?? {}), uncertainPositions },
-  };
-
   const { error } = await client.rpc('save_receipt_extraction', {
     p_bill_id: billId,
     p_payload: payload,
@@ -256,9 +228,84 @@ export async function saveExtraction(
       500,
       missingFunction
         ? 'Layanan penyimpanan hasil belum siap. Jalankan migrasi 0003 lalu coba lagi.'
-        : `Hasil bacaan gagal disimpan. ${error.message}`,
+        : `${failureMessage} ${error.message}`,
     );
   }
+}
+
+function itemSubtotal(items: EditableBillItem[]): number {
+  return items.reduce((sum, item) => sum + item.qty * item.unitPrice, 0);
+}
+
+export async function saveExtraction(
+  billId: string,
+  extraction: ReceiptExtraction,
+  meta?: ExtractionMeta,
+): Promise<void> {
+  if (extraction.items.length === 0) {
+    throw new ReceiptServiceError(
+      'EXTRACTION_EMPTY',
+      422,
+      'Tidak ada item yang dapat disimpan.',
+    );
+  }
+
+  const items: EditableBillItem[] = extraction.items.map((item) => ({
+    name: item.name,
+    qty: item.qty,
+    unitPrice: item.unitPrice,
+  }));
+
+  const uncertainPositions = extraction.items
+    .map((item, index) => (item.uncertain ? index : -1))
+    .filter((index) => index >= 0);
+
+  const payload = {
+    title: extraction.title ?? null,
+    billDate: extraction.billDate ?? null,
+    subtotal: itemSubtotal(items),
+    discount: extraction.discount,
+    serviceCharge: extraction.serviceCharge,
+    tax: extraction.tax,
+    total: extraction.total,
+    items,
+    aiMeta: { ...(meta ?? {}), uncertainPositions },
+  };
+
+  await saveBillPayload(billId, payload, 'Hasil bacaan gagal disimpan.');
+}
+
+export async function updateBillItems(
+  billId: string,
+  bill: Bill,
+  items: EditableBillItem[],
+): Promise<void> {
+  if (items.length === 0) {
+    throw new ReceiptServiceError(
+      'ITEMS_EMPTY',
+      422,
+      'Minimal satu item harus ada sebelum menyimpan.',
+    );
+  }
+
+  const payload = {
+    title: bill.title,
+    billDate: bill.billDate,
+    subtotal: itemSubtotal(items),
+    discount: bill.discount,
+    serviceCharge: bill.serviceCharge,
+    tax: bill.tax,
+    total: bill.total,
+    items: items.map((item) => ({
+      name: item.name,
+      qty: item.qty,
+      unitPrice: item.unitPrice,
+    })),
+    // Item yang diedit manual tidak lagi membawa penanda keraguan AI.
+    aiMeta: {},
+  };
+
+  await saveBillPayload(billId, payload, 'Perubahan item gagal disimpan.');
 }
 
 type BillRow = {
