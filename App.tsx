@@ -21,6 +21,7 @@ import { EditItemsScreen } from './src/screens/EditItemsScreen';
 import { HomeScreen } from './src/screens/HomeScreen';
 import { ParticipantsScreen } from './src/screens/ParticipantsScreen';
 import { ReprocessScreen } from './src/screens/ReprocessScreen';
+import { SplitSummaryScreen } from './src/screens/SplitSummaryScreen';
 import { NewBillScreen } from './src/screens/NewBillScreen';
 import { colors } from './src/theme';
 
@@ -110,6 +111,11 @@ export default function App() {
             name="AssignItems"
             component={AssignItemsScreen}
             options={{ title: 'Bagikan item' }}
+          />
+          <Stack.Screen
+            name="SplitSummary"
+            component={SplitSummaryScreen}
+            options={{ title: 'Pembagian' }}
           />
         </Stack.Navigator>
       </NavigationContainer>

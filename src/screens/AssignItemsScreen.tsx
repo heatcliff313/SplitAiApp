@@ -35,7 +35,10 @@ import { colors, radii, spacing, typography } from '../theme';
 
 type AssignItemsScreenProps = {
   route: { params: { billId: string } };
-  navigation: { goBack: () => void };
+  navigation: {
+    goBack: () => void;
+    navigate: (screen: 'SplitSummary', params: { billId: string }) => void;
+  };
 };
 
 export function AssignItemsScreen({ route, navigation }: AssignItemsScreenProps) {
@@ -55,7 +58,6 @@ export function AssignItemsScreen({ route, navigation }: AssignItemsScreenProps)
   const [saveHeading, setSaveHeading] = useState('Penugasan gagal disimpan');
   const [queued, setQueued] = useState(false);
   const [filter, setFilter] = useState<'all' | 'unassigned'>('all');
-  const [calculateMessage, setCalculateMessage] = useState('');
 
   const load = useCallback(async () => {
     setView('loading');
@@ -163,7 +165,6 @@ export function AssignItemsScreen({ route, navigation }: AssignItemsScreenProps)
       return next;
     });
     setDirty(true);
-    setCalculateMessage('');
     closePicker();
   };
 
@@ -372,15 +373,8 @@ export function AssignItemsScreen({ route, navigation }: AssignItemsScreenProps)
         <Button
           label="Hitung pembagian"
           disabled={Boolean(calculateReason)}
-          onPress={() =>
-            setCalculateMessage(
-              'Semua item sudah ditugaskan. Perhitungan final akan tersedia pada tahap berikutnya.',
-            )
-          }
+          onPress={() => navigation.navigate('SplitSummary', { billId })}
         />
-        {calculateMessage ? (
-          <Notice tone="info" title="Siap dihitung" message={calculateMessage} />
-        ) : null}
       </Card>
 
       {dirty ? (

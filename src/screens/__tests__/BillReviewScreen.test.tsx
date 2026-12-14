@@ -143,6 +143,15 @@ describe('BillReviewScreen', () => {
     expect(navigate).toHaveBeenCalledWith('AssignItems', { billId: 'bill-1' });
   });
 
+  it('membuka pembagian dari layar hasil', async () => {
+    await renderScreen();
+
+    expect(await screen.findByText('Warung Sederhana')).toBeOnTheScreen();
+    await fireEvent.press(screen.getByText('Lihat pembagian'));
+
+    expect(navigate).toHaveBeenCalledWith('SplitSummary', { billId: 'bill-1' });
+  });
+
   it('membuka proses ulang foto dari layar hasil', async () => {
     await renderScreen();
 

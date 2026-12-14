@@ -90,13 +90,14 @@ const metrics = {
 };
 
 const goBack = jest.fn();
+const navigate = jest.fn();
 
 function renderScreen() {
   return render(
     <SafeAreaProvider initialMetrics={metrics}>
       <AssignItemsScreen
         route={{ params: { billId: 'bill-1' } }}
-        navigation={{ goBack }}
+        navigation={{ goBack, navigate }}
       />
     </SafeAreaProvider>,
   );
@@ -172,7 +173,7 @@ describe('AssignItemsScreen', () => {
 
     await fireEvent.press(calculate);
 
-    expect(await screen.findByText('Siap dihitung')).toBeOnTheScreen();
+    expect(navigate).toHaveBeenCalledWith('SplitSummary', { billId: 'bill-1' });
   });
 
   it('menugaskan item ke beberapa peserta dengan pembagian rata', async () => {

@@ -23,7 +23,8 @@ type BillReviewScreenProps = {
         | 'EditCharges'
         | 'Reprocess'
         | 'Participants'
-        | 'AssignItems',
+        | 'AssignItems'
+        | 'SplitSummary',
       params: { billId: string },
     ) => void;
   };
@@ -168,6 +169,11 @@ export function BillReviewScreen({ route, navigation }: BillReviewScreenProps) {
           label="Bagikan item"
           variant="secondary"
           onPress={() => navigation.navigate('AssignItems', { billId })}
+        />
+        <Button
+          label="Lihat pembagian"
+          variant="secondary"
+          onPress={() => navigation.navigate('SplitSummary', { billId })}
         />
         <Button
           label="Proses ulang foto"

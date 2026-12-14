@@ -7,4 +7,5 @@ export type RootStackParamList = {
   Reprocess: { billId: string };
   Participants: { billId: string };
   AssignItems: { billId: string };
+  SplitSummary: { billId: string };
 };

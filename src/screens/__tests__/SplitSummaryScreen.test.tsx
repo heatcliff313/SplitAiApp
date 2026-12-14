@@ -1,0 +1,156 @@
+import { fireEvent, render, screen } from '@testing-library/react-native';
+import { SafeAreaProvider } from 'react-native-safe-area-context';
+
+import { SplitSummaryScreen } from '../SplitSummaryScreen';
+import { getBillDetail, type BillDetail } from '../../lib/bills';
+import { getParticipants } from '../../lib/participants';
+import { getItemAssignments } from '../../lib/assignments';
+
+jest.mock('../../lib/bills', () => ({
+  getBillDetail: jest.fn(),
+}));
+
+jest.mock('../../lib/participants', () => ({
+  getParticipants: jest.fn(),
+}));
+
+jest.mock('../../lib/assignments', () => ({
+  getItemAssignments: jest.fn(),
+}));
+
+const getDetailMock = getBillDetail as jest.MockedFunction<typeof getBillDetail>;
+const getParticipantsMock = getParticipants as jest.MockedFunction<typeof getParticipants>;
+const getAssignmentsMock = getItemAssignments as jest.MockedFunction<typeof getItemAssignments>;
+
+const detail: BillDetail = {
+  bill: {
+    id: 'bill-1',
+    ownerId: 'user-1',
+    title: 'Warung',
+    billDate: '2026-12-14',
+    subtotal: 100000,
+    discount: 10000,
+    serviceCharge: 5000,
+    tax: 10000,
+    total: 105000,
+    roundingMode: 'raw',
+    status: 'draft',
+    receiptPath: null,
+    createdAt: '2026-12-14T10:00:00.000Z',
+    updatedAt: '2026-12-14T10:00:00.000Z',
+  },
+  items: [
+    {
+      id: 'item-1',
+      billId: 'bill-1',
+      name: 'Nasi',
+      qty: 3,
+      unitPrice: 25000,
+      lineTotal: 75000,
+      position: 0,
+      uncertain: false,
+    },
+    {
+      id: 'item-2',
+      billId: 'bill-1',
+      name: 'Teh',
+      qty: 1,
+      unitPrice: 25000,
+      lineTotal: 25000,
+      position: 1,
+      uncertain: false,
+    },
+  ],
+};
+
+const participants = [
+  { id: 'p1', billId: 'bill-1', name: 'Andi', position: 0 },
+  { id: 'p2', billId: 'bill-1', name: 'Budi', position: 1 },
+];
+
+const metrics = {
+  frame: { x: 0, y: 0, width: 390, height: 844 },
+  insets: { top: 47, left: 0, right: 0, bottom: 34 },
+};
+
+const navigate = jest.fn();
+
+function renderScreen() {
+  return render(
+    <SafeAreaProvider initialMetrics={metrics}>
+      <SplitSummaryScreen
+        route={{ params: { billId: 'bill-1' } }}
+        navigation={{ navigate }}
+      />
+    </SafeAreaProvider>,
+  );
+}
+
+beforeEach(() => {
+  jest.clearAllMocks();
+  getDetailMock.mockResolvedValue(detail);
+  getParticipantsMock.mockResolvedValue(participants);
+  getAssignmentsMock.mockResolvedValue({
+    'item-1': ['p1'],
+    'item-2': ['p2'],
+  });
+});
+
+describe('SplitSummaryScreen', () => {
+  it('menampilkan total tiap peserta dan menjumlah ke total tagihan', async () => {
+    await renderScreen();
+
+    expect(await screen.findByText('Andi')).toBeOnTheScreen();
+    expect(screen.getByText('Budi')).toBeOnTheScreen();
+    expect(screen.getAllByText('Rp 78.750').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('Rp 26.250').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('Rp 105.000').length).toBeGreaterThan(0);
+  });
+
+  it('membuka rincian dasar, diskon, layanan, dan pajak', async () => {
+    await renderScreen();
+    expect(await screen.findByText('Andi')).toBeOnTheScreen();
+
+    await fireEvent.press(screen.getByText('Andi'));
+
+    expect(await screen.findByText('Dasar pesanan')).toBeOnTheScreen();
+    expect(screen.getByText('Diskon')).toBeOnTheScreen();
+    expect(screen.getByText('Biaya layanan')).toBeOnTheScreen();
+    expect(screen.getByText('Pajak')).toBeOnTheScreen();
+    expect(screen.getByText('Pesanan')).toBeOnTheScreen();
+  });
+
+  it('menampilkan peringatan dan jalan keluar saat ada item belum ditugaskan', async () => {
+    getAssignmentsMock.mockResolvedValue({ 'item-1': ['p1'], 'item-2': [] });
+
+    await renderScreen();
+
+    expect(await screen.findByText('1 item belum ditugaskan')).toBeOnTheScreen();
+    await fireEvent.press(screen.getByText('Lengkapi item'));
+
+    expect(navigate).toHaveBeenCalledWith('AssignItems', { billId: 'bill-1' });
+  });
+
+  it('mengarahkan ke peserta bila belum ada peserta', async () => {
+    getParticipantsMock.mockResolvedValue([]);
+
+    await renderScreen();
+
+    expect(await screen.findByText('Belum ada peserta')).toBeOnTheScreen();
+    await fireEvent.press(screen.getByText('Tambah peserta'));
+
+    expect(navigate).toHaveBeenCalledWith('Participants', { billId: 'bill-1' });
+  });
+
+  it('menjelaskan penyesuaian total manual', async () => {
+    getDetailMock.mockResolvedValue({
+      ...detail,
+      bill: { ...detail.bill, total: 105500 },
+    });
+
+    await renderScreen();
+
+    expect(await screen.findByText('Total manual disesuaikan')).toBeOnTheScreen();
+    expect(screen.getAllByText('Rp 79.250').length).toBeGreaterThan(0);
+  });
+});
