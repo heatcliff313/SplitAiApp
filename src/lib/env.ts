@@ -5,3 +5,6 @@ export const isSupabaseConfigured =
   SUPABASE_URL.startsWith('https://') && SUPABASE_ANON_KEY.length > 20;
 
 export const APP_NAME = 'SplitApp';
+
+// Penanda sementara untuk memastikan perangkat memuat bundel terbaru.
+export const APP_BUILD = '2026-12-14.2';

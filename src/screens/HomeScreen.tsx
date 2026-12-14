@@ -6,7 +6,7 @@ import { Button } from '../components/Button';
 import { Card } from '../components/Card';
 import { Notice } from '../components/Notice';
 import { Screen } from '../components/Screen';
-import { isSupabaseConfigured } from '../lib/env';
+import { APP_BUILD, isSupabaseConfigured } from '../lib/env';
 import { getErrorMessage } from '../lib/errors';
 import { getLastBillId } from '../lib/lastBill';
 import { ensureAnonymousSession } from '../lib/supabase';
@@ -136,7 +136,9 @@ export function HomeScreen() {
         <Text style={styles.hint}>Sesi perlu siap sebelum tagihan baru dibuat.</Text>
       ) : null}
 
-      <Text style={styles.footer}>Data terpisah per perangkat. Tanpa layar registrasi.</Text>
+      <Text style={styles.footer}>
+        Data terpisah per perangkat. Tanpa layar registrasi. Build {APP_BUILD}
+      </Text>
     </Screen>
   );
 }

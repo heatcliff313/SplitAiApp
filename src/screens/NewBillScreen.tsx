@@ -14,6 +14,7 @@ import {
   getErrorMessage,
   isNetworkError,
 } from '../lib/errors';
+import { APP_BUILD } from '../lib/env';
 import { formatIDR } from '../lib/format';
 import { setLastBillId } from '../lib/lastBill';
 import { enqueuePendingUpload } from '../lib/pendingUploads';
@@ -420,6 +421,8 @@ export function NewBillScreen({ onExtracted }: NewBillScreenProps = {}) {
           />
         </View>
       ) : null}
+
+      <Text style={styles.buildTag}>Build {APP_BUILD}</Text>
     </Screen>
   );
 }
@@ -497,5 +500,10 @@ const styles = StyleSheet.create({
   errorDetail: {
     fontSize: typography.tiny,
     color: colors.textMuted,
+  },
+  buildTag: {
+    fontSize: typography.tiny,
+    color: colors.textMuted,
+    textAlign: 'center',
   },
 });
