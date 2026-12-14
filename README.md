@@ -19,7 +19,7 @@ Aplikasi mobile pembagi tagihan berbasis AI. Foto struk, tentukan pemesan tiap i
 
 2. Buat proyek Supabase, lalu jalankan `supabase/migrations/0001_init.sql` di SQL Editor. Berkas ini membuat tabel, aturan akses baris, folder foto privat `receipts`, dan izin tabel untuk peran `authenticated`.
 
-   Bila `0001_init.sql` sudah pernah dijalankan sebelum izin tabel ditambahkan, jalankan juga `supabase/migrations/0002_grants.sql`. Jalankan `supabase/migrations/0003_save_extraction.sql` agar hasil bacaan struk tersimpan secara atomik.
+   Bila `0001_init.sql` sudah pernah dijalankan sebelum izin tabel ditambahkan, jalankan juga `supabase/migrations/0002_grants.sql`. Jalankan `supabase/migrations/0003_save_extraction.sql` agar hasil bacaan struk tersimpan secara atomik, lalu `supabase/migrations/0004_sync_participants.sql` untuk sinkronisasi daftar peserta.
 
 3. Salin `.env.example` menjadi `.env`, lalu isi:
 

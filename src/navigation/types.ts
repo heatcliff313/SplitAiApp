@@ -5,4 +5,5 @@ export type RootStackParamList = {
   EditItems: { billId: string };
   EditCharges: { billId: string };
   Reprocess: { billId: string };
+  Participants: { billId: string };
 };

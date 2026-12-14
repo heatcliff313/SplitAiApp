@@ -18,7 +18,7 @@ type BillReviewScreenProps = {
   route: { params: { billId: string } };
   navigation: {
     navigate: (
-      screen: 'EditItems' | 'EditCharges' | 'Reprocess',
+      screen: 'EditItems' | 'EditCharges' | 'Reprocess' | 'Participants',
       params: { billId: string },
     ) => void;
   };
@@ -153,6 +153,11 @@ export function BillReviewScreen({ route, navigation }: BillReviewScreenProps) {
           label="Koreksi biaya"
           variant="secondary"
           onPress={() => navigation.navigate('EditCharges', { billId })}
+        />
+        <Button
+          label="Peserta"
+          variant="secondary"
+          onPress={() => navigation.navigate('Participants', { billId })}
         />
         <Button
           label="Proses ulang foto"

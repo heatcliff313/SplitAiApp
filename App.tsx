@@ -10,12 +10,14 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { processChargeDrafts } from './src/lib/chargeDrafts';
 import { processItemDrafts } from './src/lib/itemDrafts';
+import { processParticipantDrafts } from './src/lib/participantDrafts';
 import { processPendingUploads } from './src/lib/pendingUploads';
 import type { RootStackParamList } from './src/navigation/types';
 import { BillReviewScreen } from './src/screens/BillReviewScreen';
 import { EditChargesScreen } from './src/screens/EditChargesScreen';
 import { EditItemsScreen } from './src/screens/EditItemsScreen';
 import { HomeScreen } from './src/screens/HomeScreen';
+import { ParticipantsScreen } from './src/screens/ParticipantsScreen';
 import { ReprocessScreen } from './src/screens/ReprocessScreen';
 import { NewBillScreen } from './src/screens/NewBillScreen';
 import { colors } from './src/theme';
@@ -48,6 +50,7 @@ export default function App() {
       await processPendingUploads();
       await processItemDrafts();
       await processChargeDrafts();
+      await processParticipantDrafts();
     };
 
     void run();
@@ -94,6 +97,11 @@ export default function App() {
             name="Reprocess"
             component={ReprocessScreen}
             options={{ title: 'Proses ulang foto' }}
+          />
+          <Stack.Screen
+            name="Participants"
+            component={ParticipantsScreen}
+            options={{ title: 'Peserta' }}
           />
         </Stack.Navigator>
       </NavigationContainer>
