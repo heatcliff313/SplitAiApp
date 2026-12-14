@@ -240,6 +240,7 @@ export function NewBillScreen({ onExtracted }: NewBillScreenProps = {}) {
         title="Unggah struk"
         subtitle="Ambil foto struk yang terang dan tidak terpotong. Foto diperkecil dan dibersihkan dari metadata sebelum diunggah."
       />
+      <Text style={styles.buildTag}>Build {APP_BUILD}</Text>
 
       {photo ? (
         <Card title="Pratinjau struk">
@@ -421,8 +422,6 @@ export function NewBillScreen({ onExtracted }: NewBillScreenProps = {}) {
           />
         </View>
       ) : null}
-
-      <Text style={styles.buildTag}>Build {APP_BUILD}</Text>
     </Screen>
   );
 }
