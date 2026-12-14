@@ -24,6 +24,7 @@ import { getErrorMessage } from '../lib/errors';
 import { APP_BUILD } from '../lib/env';
 import { formatDateID, formatIDR } from '../lib/format';
 import { getParticipants } from '../lib/participants';
+import { copyShareText, shareShareText } from '../lib/shareActions';
 import { buildShareText } from '../lib/shareText';
 import {
   calculateSplit,
@@ -54,6 +55,11 @@ export function SplitSummaryScreen({ route, navigation }: SplitSummaryScreenProp
   const [roundingMode, setRoundingMode] = useState<SplitRoundingMode>('raw');
   const [savingMode, setSavingMode] = useState(false);
   const [modeError, setModeError] = useState('');
+  const [actionMessage, setActionMessage] = useState<{
+    tone: 'success' | 'warning' | 'error' | 'info';
+    title: string;
+    message: string;
+  } | null>(null);
 
   const load = useCallback(async () => {
     setView('loading');
@@ -190,6 +196,52 @@ export function SplitSummaryScreen({ route, navigation }: SplitSummaryScreenProp
     (sum, participant) => sum + participant.reconciliation,
     0,
   );
+  const handleCopy = async (text: string) => {
+    const copied = await copyShareText(text);
+    setActionMessage(
+      copied
+        ? {
+            tone: 'success',
+            title: 'Tersalin',
+            message: 'Teks rekap ada di papan klip dan siap ditempel ke WhatsApp.',
+          }
+        : {
+            tone: 'error',
+            title: 'Gagal menyalin',
+            message: 'Tekan lama pada pratinjau teks untuk menyalin manual.',
+          },
+    );
+  };
+
+  const handleShare = async (text: string) => {
+    const outcome = await shareShareText(text);
+    if (outcome.status === 'shared') {
+      setActionMessage({
+        tone: 'success',
+        title: 'Siap dibagikan',
+        message: 'Teks sudah dikirim ke aplikasi yang Anda pilih.',
+      });
+      return;
+    }
+    if (outcome.status === 'dismissed') {
+      setActionMessage({
+        tone: 'info',
+        title: 'Dibatalkan',
+        message: 'Tidak ada teks yang dibagikan.',
+      });
+      return;
+    }
+
+    const copied = await copyShareText(text);
+    setActionMessage({
+      tone: 'warning',
+      title: 'Berbagi gagal',
+      message: copied
+        ? 'Teks sudah disalin; tempel manual di WhatsApp.'
+        : 'Salin manual dari pratinjau teks di atas.',
+    });
+  };
+
   const totalMismatch =
     split.mode === 'raw' && split.computedTotal !== split.billTotal;
   const shareText = buildShareText({
@@ -300,6 +352,26 @@ export function SplitSummaryScreen({ route, navigation }: SplitSummaryScreenProp
         <Text selectable style={styles.shareText} testID="share-text">
           {shareText}
         </Text>
+        <View style={styles.shareActions}>
+          <Button
+            label="Salin teks"
+            variant="secondary"
+            onPress={() => void handleCopy(shareText)}
+            style={styles.shareButton}
+          />
+          <Button
+            label="Bagikan ke WhatsApp"
+            onPress={() => void handleShare(shareText)}
+            style={styles.shareButton}
+          />
+        </View>
+        {actionMessage ? (
+          <Notice
+            tone={actionMessage.tone}
+            title={actionMessage.title}
+            message={actionMessage.message}
+          />
+        ) : null}
       </Card>
 
       <Text style={styles.footer}>
@@ -504,6 +576,13 @@ const styles = StyleSheet.create({
   itemShare: {
     fontSize: typography.tiny,
     color: colors.textMuted,
+  },
+  shareActions: {
+    flexDirection: 'row',
+    gap: spacing.sm,
+  },
+  shareButton: {
+    flex: 1,
   },
   shareText: {
     fontFamily: Platform.OS === 'ios' ? 'Menlo' : 'monospace',

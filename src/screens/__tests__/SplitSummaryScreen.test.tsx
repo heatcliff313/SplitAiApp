@@ -9,6 +9,7 @@ import {
 } from '../../lib/bills';
 import { getParticipants } from '../../lib/participants';
 import { getItemAssignments } from '../../lib/assignments';
+import { copyShareText, shareShareText } from '../../lib/shareActions';
 
 jest.mock('../../lib/bills', () => ({
   getBillDetail: jest.fn(),
@@ -23,10 +24,17 @@ jest.mock('../../lib/assignments', () => ({
   getItemAssignments: jest.fn(),
 }));
 
+jest.mock('../../lib/shareActions', () => ({
+  copyShareText: jest.fn(),
+  shareShareText: jest.fn(),
+}));
+
 const getDetailMock = getBillDetail as jest.MockedFunction<typeof getBillDetail>;
 const updateModeMock = updateRoundingMode as jest.MockedFunction<typeof updateRoundingMode>;
 const getParticipantsMock = getParticipants as jest.MockedFunction<typeof getParticipants>;
 const getAssignmentsMock = getItemAssignments as jest.MockedFunction<typeof getItemAssignments>;
+const copyMock = copyShareText as jest.MockedFunction<typeof copyShareText>;
+const shareMock = shareShareText as jest.MockedFunction<typeof shareShareText>;
 
 const detail: BillDetail = {
   bill: {
@@ -97,6 +105,8 @@ beforeEach(() => {
   getDetailMock.mockResolvedValue(detail);
   getParticipantsMock.mockResolvedValue(participants);
   updateModeMock.mockResolvedValue();
+  copyMock.mockResolvedValue(true);
+  shareMock.mockResolvedValue({ status: 'shared' });
   getAssignmentsMock.mockResolvedValue({
     'item-1': ['p1'],
     'item-2': ['p2'],
@@ -125,6 +135,30 @@ describe('SplitSummaryScreen', () => {
     expect(screen.getByTestId('share-text')).toHaveTextContent(
       /Dibagi dengan SplitApp\./,
     );
+  });
+
+  it('menyalin teks rekap dan membagikannya', async () => {
+    await renderScreen();
+    expect(await screen.findByText('Andi')).toBeOnTheScreen();
+
+    await fireEvent.press(screen.getByText('Salin teks'));
+    expect(await screen.findByText('Tersalin')).toBeOnTheScreen();
+    expect(copyMock).toHaveBeenCalledWith(expect.stringContaining('Rekap tagihan'));
+
+    await fireEvent.press(screen.getByText('Bagikan ke WhatsApp'));
+    expect(await screen.findByText('Siap dibagikan')).toBeOnTheScreen();
+    expect(shareMock).toHaveBeenCalledWith(expect.stringContaining('Rekap tagihan'));
+  });
+
+  it('menyalin sebagai cadangan saat berbagi gagal', async () => {
+    shareMock.mockResolvedValue({ status: 'error', message: 'gagal' });
+    await renderScreen();
+    expect(await screen.findByText('Andi')).toBeOnTheScreen();
+
+    await fireEvent.press(screen.getByText('Bagikan ke WhatsApp'));
+
+    expect(await screen.findByText('Berbagi gagal')).toBeOnTheScreen();
+    expect(copyMock).toHaveBeenCalled();
   });
 
   it('membuka rincian dasar, diskon, layanan, dan pajak', async () => {
