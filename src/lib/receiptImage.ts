@@ -3,7 +3,9 @@ import { manipulateAsync, SaveFormat, type Action } from 'expo-image-manipulator
 
 import type { PickedPhoto } from './receiptPicker';
 
-export const MAX_LONG_EDGE = 1600;
+// Resolusi lebih tinggi menjaga teks struk tetap tajam, terutama untuk struk
+// yang difoto dari jarak jauh. Batas berkas tetap dijaga agar unggahan cepat.
+export const MAX_LONG_EDGE = 2200;
 export const MAX_FILE_BYTES = 1_500_000;
 
 export type PreparedPhoto = PickedPhoto & {
@@ -61,16 +63,16 @@ export async function prepareReceiptPhoto(photo: PickedPhoto): Promise<PreparedP
   const warning = photoWarning(photo.width, photo.height, originalSize);
 
   try {
-    let result = await render(photo.uri, photo.width, photo.height, MAX_LONG_EDGE, 0.8);
+    let result = await render(photo.uri, photo.width, photo.height, MAX_LONG_EDGE, 0.9);
     let size = await fileSizeOf(result.uri);
 
     if (size !== null && size > MAX_FILE_BYTES) {
-      result = await render(photo.uri, photo.width, photo.height, 1280, 0.65);
+      result = await render(photo.uri, photo.width, photo.height, 1800, 0.8);
       size = await fileSizeOf(result.uri);
     }
 
     if (size !== null && size > MAX_FILE_BYTES) {
-      result = await render(photo.uri, photo.width, photo.height, 1024, 0.55);
+      result = await render(photo.uri, photo.width, photo.height, 1600, 0.7);
       size = await fileSizeOf(result.uri);
     }
 

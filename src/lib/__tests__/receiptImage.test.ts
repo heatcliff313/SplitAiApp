@@ -49,7 +49,7 @@ beforeEach(() => {
 });
 
 describe('prepareReceiptPhoto', () => {
-  it('memperkecil foto potret ke sisi terpanjang 1600 piksel', async () => {
+  it('memperkecil foto potret ke sisi terpanjang 2200 piksel', async () => {
     info.mockImplementation(async (uri: string) =>
       uri === photo.uri ? fileInfo(true, 500_000) : fileInfo(true, 300_000),
     );
@@ -63,8 +63,8 @@ describe('prepareReceiptPhoto', () => {
 
     expect(manipulate).toHaveBeenCalledWith(
       photo.uri,
-      [{ resize: { height: 1600 } }],
-      { compress: 0.8, format: 'jpeg' },
+      [{ resize: { height: 2200 } }],
+      { compress: 0.9, format: 'jpeg' },
     );
     expect(prepared.uri).toBe('file:///cache/hasil.jpg');
     expect(prepared.width).toBe(800);
@@ -83,8 +83,8 @@ describe('prepareReceiptPhoto', () => {
 
     expect(manipulate).toHaveBeenCalledWith(
       photo.uri,
-      [{ resize: { width: 1600 } }],
-      { compress: 0.8, format: 'jpeg' },
+      [{ resize: { width: 2200 } }],
+      { compress: 0.9, format: 'jpeg' },
     );
   });
 
@@ -94,7 +94,7 @@ describe('prepareReceiptPhoto', () => {
     await prepareReceiptPhoto({ ...photo, width: 800, height: 600 });
 
     expect(manipulate).toHaveBeenCalledWith(photo.uri, [], {
-      compress: 0.8,
+      compress: 0.9,
       format: 'jpeg',
     });
   });
@@ -122,8 +122,8 @@ describe('prepareReceiptPhoto', () => {
     expect(manipulate).toHaveBeenCalledTimes(2);
     expect(manipulate).toHaveBeenLastCalledWith(
       photo.uri,
-      [{ resize: { height: 1280 } }],
-      { compress: 0.65, format: 'jpeg' },
+      [{ resize: { height: 1800 } }],
+      { compress: 0.8, format: 'jpeg' },
     );
     expect(prepared.uri).toBe('file:///cache/kedua.jpg');
   });

@@ -433,16 +433,37 @@ export async function extractReceiptWithDeepSeek(options: {
     throw new AiInvalidResponseError();
   }
 
-  let parsed: unknown;
-  try {
-    parsed = JSON.parse(text);
-  } catch {
-    throw new AiInvalidResponseError();
-  }
+  const parsed = parseJsonContent(text);
 
   try {
     return normalizeExtraction(parsed);
   } catch {
     throw new AiInvalidResponseError();
   }
+}
+
+/**
+ * Menerima JSON murni maupun jawaban yang terbungkus pagar markdown.
+ * Sebagian kecil item yang meragukan tidak membuat seluruh hasil ditolak;
+ * normalizeExtraction hanya menolak bila tidak ada item utama yang terbaca.
+ */
+export function parseJsonContent(text: string): unknown {
+  const trimmed = text.trim();
+  try {
+    return JSON.parse(trimmed);
+  } catch {
+    // Coba ambil objek JSON pertama dari jawaban yang terbungkus teks.
+  }
+
+  const start = trimmed.indexOf('{');
+  const end = trimmed.lastIndexOf('}');
+  if (start >= 0 && end > start) {
+    try {
+      return JSON.parse(trimmed.slice(start, end + 1));
+    } catch {
+      // Jatuh ke galat di bawah.
+    }
+  }
+
+  throw new AiInvalidResponseError();
 }

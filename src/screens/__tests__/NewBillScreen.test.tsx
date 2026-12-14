@@ -193,6 +193,25 @@ describe('NewBillScreen', () => {
     expect(onExtracted).toHaveBeenCalledWith('bill-1');
   });
 
+  it('menampilkan kode galat spesifik saat pembacaan gagal', async () => {
+    cameraMock.mockResolvedValue({ status: 'picked', photo });
+    processMock.mockRejectedValueOnce(
+      Object.assign(new Error('Foto tidak dapat dibaca: berkas hilang'), {
+        code: 'PHOTO_UNREADABLE',
+        status: 422,
+      }),
+    );
+
+    await renderScreen();
+    await fireEvent.press(screen.getByText('Ambil dengan kamera'));
+    expect(await screen.findByTestId('preview-image')).toBeOnTheScreen();
+
+    await fireEvent.press(screen.getByText('Baca struk'));
+
+    expect(await screen.findByText('Foto gagal diunggah')).toBeOnTheScreen();
+    expect(screen.getByText('Kode: PHOTO_UNREADABLE · HTTP 422')).toBeOnTheScreen();
+  });
+
   it('menyimpan antrean saat koneksi terputus', async () => {
     cameraMock.mockResolvedValue({ status: 'picked', photo });
     processMock.mockImplementationOnce(async (options) => {

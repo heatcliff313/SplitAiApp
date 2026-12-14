@@ -8,7 +8,12 @@ import { Notice } from '../components/Notice';
 import { Screen } from '../components/Screen';
 import { SectionTitle } from '../components/SectionTitle';
 import type { ExtractionResponse } from '../lib/bills';
-import { getErrorMessage, isNetworkError } from '../lib/errors';
+import {
+  describeError,
+  errorTitle,
+  getErrorMessage,
+  isNetworkError,
+} from '../lib/errors';
 import { formatIDR } from '../lib/format';
 import { setLastBillId } from '../lib/lastBill';
 import { enqueuePendingUpload } from '../lib/pendingUploads';
@@ -53,6 +58,8 @@ export function NewBillScreen({ onExtracted }: NewBillScreenProps = {}) {
   const [stage, setStage] = useState<Stage>('idle');
   const [result, setResult] = useState<ExtractionResponse | null>(null);
   const [errorMessage, setErrorMessage] = useState('');
+  const [errorDetail, setErrorDetail] = useState('');
+  const [errorHeading, setErrorHeading] = useState('Gagal membaca struk');
   const photoRef = useRef<PreparedPhoto | null>(null);
   const billIdRef = useRef<string | null>(null);
 
@@ -163,6 +170,8 @@ export function NewBillScreen({ onExtracted }: NewBillScreenProps = {}) {
 
     setErrorMessage('');
     setResult(null);
+    setErrorDetail('');
+    setErrorHeading('Gagal membaca struk');
     setStage('uploading');
 
     try {
@@ -187,6 +196,8 @@ export function NewBillScreen({ onExtracted }: NewBillScreenProps = {}) {
       onExtracted?.(receipt.billId);
     } catch (error) {
       const message = getErrorMessage(error);
+      setErrorDetail(describeError(error));
+      setErrorHeading(errorTitle(error));
 
       if (isNetworkError(error) && billIdRef.current) {
         try {
@@ -374,6 +385,11 @@ export function NewBillScreen({ onExtracted }: NewBillScreenProps = {}) {
       {stage === 'queued' ? (
         <Card title="Menunggu koneksi">
           <Notice tone="warning" title="Pekerjaan disimpan" message={errorMessage} />
+          {errorDetail ? (
+            <Text selectable style={styles.errorDetail}>
+              Kode: {errorDetail}
+            </Text>
+          ) : null}
           <Button
             label="Proses sekarang"
             variant="secondary"
@@ -384,7 +400,12 @@ export function NewBillScreen({ onExtracted }: NewBillScreenProps = {}) {
 
       {stage === 'error' ? (
         <Card title="Belum berhasil">
-          <Notice tone="error" title="Gagal membaca struk" message={errorMessage} />
+          <Notice tone="error" title={errorHeading} message={errorMessage} />
+          {errorDetail ? (
+            <Text selectable style={styles.errorDetail}>
+              Kode: {errorDetail}
+            </Text>
+          ) : null}
           <Button label="Coba lagi" variant="secondary" onPress={() => void startExtraction()} />
         </Card>
       ) : null}
@@ -471,5 +492,10 @@ const styles = StyleSheet.create({
   progressLabelActive: {
     color: colors.text,
     fontWeight: '700',
+  },
+  // Detail sementara untuk membantu debugging di perangkat.
+  errorDetail: {
+    fontSize: typography.tiny,
+    color: colors.textMuted,
   },
 });

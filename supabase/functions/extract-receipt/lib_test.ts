@@ -11,6 +11,7 @@ import {
   extractReceiptWithDeepSeek,
   normalizeDate,
   normalizeExtraction,
+  parseJsonContent,
   toAmount,
 } from './lib.ts';
 
@@ -109,6 +110,26 @@ Deno.test('normalizeExtraction menerima nama kolom alternatif', () => {
 
 Deno.test('normalizeExtraction menolak hasil tanpa item', async () => {
   await assertRejects(async () => normalizeExtraction({ items: [] }), InvalidExtractionError);
+});
+
+Deno.test('normalizeExtraction tetap menerima item valid saat sebagian baris rusak', () => {
+  const extraction = normalizeExtraction({
+    items: [
+      { name: '', qty: 1, unitPrice: 10000 },
+      { name: 'Nasi Goreng', qty: 2, unitPrice: 25000, uncertain: true },
+    ],
+    total: 50000,
+  });
+
+  assertEquals(extraction.items.length, 1);
+  assertEquals(extraction.items[0].name, 'Nasi Goreng');
+  assertEquals(extraction.items[0].uncertain, true);
+  assertEquals(extraction.total, 50000);
+});
+
+Deno.test('parseJsonContent menerima JSON terbungkus pagar markdown', () => {
+  const parsed = parseJsonContent('```json\n{"items":[{"name":"Teh"}]}\n```');
+  assertEquals((parsed as { items: { name: string }[] }).items[0].name, 'Teh');
 });
 
 Deno.test('normalizeDate menolak tanggal yang tidak ada', () => {

@@ -1,4 +1,4 @@
-import { isNetworkError } from '../errors';
+import { describeError, errorTitle, isNetworkError } from '../errors';
 import { formatDateID, formatIDR } from '../format';
 
 describe('formatIDR', () => {
@@ -12,6 +12,30 @@ describe('formatDateID', () => {
   it('menampilkan tanggal Indonesia', () => {
     expect(formatDateID('2026-12-14')).toBe('14 Desember 2026');
     expect(formatDateID(null)).toBe('Tanggal tidak tercatat');
+  });
+});
+
+describe('describeError', () => {
+  it('menampilkan kode dan status untuk debugging', () => {
+    const error = Object.assign(new Error('Foto tidak dapat dibaca'), {
+      code: 'PHOTO_UNREADABLE',
+      status: 422,
+    });
+
+    expect(describeError(error)).toBe('PHOTO_UNREADABLE · HTTP 422');
+  });
+
+  it('menandai kegagalan jaringan', () => {
+    expect(describeError(new Error('Network request failed'))).toBe('NETWORK');
+  });
+});
+
+describe('errorTitle', () => {
+  it('memberi judul sesuai kelompok galat', () => {
+    expect(errorTitle({ code: 'PHOTO_UNREADABLE', status: 422 })).toBe('Foto gagal diunggah');
+    expect(errorTitle({ code: 'AI_TIMEOUT', status: 504 })).toBe('Gagal membaca struk');
+    expect(errorTitle({ code: 'SAVE_FAILED', status: 500 })).toBe('Hasil gagal disimpan');
+    expect(errorTitle(new Error('Network request failed'))).toBe('Koneksi terputus');
   });
 });
 

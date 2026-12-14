@@ -1,3 +1,6 @@
+import { File } from 'expo-file-system';
+
+import { getErrorMessage } from './errors';
 import { requireSupabase } from './supabase';
 import type { Bill, BillItem, ReceiptExtraction } from './types';
 
@@ -50,6 +53,35 @@ export async function createDraftBill(userId: string): Promise<string> {
   return String(data.id);
 }
 
+export async function readPhotoBuffer(uri: string): Promise<ArrayBuffer> {
+  const reasons: string[] = [];
+
+  try {
+    const file = new File(uri);
+    if (!file.exists) throw new Error('berkas tidak ditemukan');
+    const info = file.info();
+    if (typeof info.size === 'number' && info.size <= 0) {
+      throw new Error('berkas kosong');
+    }
+    const buffer = await file.arrayBuffer();
+    if (buffer.byteLength === 0) throw new Error('isi berkas kosong');
+    return buffer;
+  } catch (error) {
+    reasons.push(`File: ${getErrorMessage(error)}`);
+  }
+
+  try {
+    const response = await fetch(uri);
+    const buffer = await response.arrayBuffer();
+    if (buffer.byteLength === 0) throw new Error('isi berkas kosong');
+    return buffer;
+  } catch (error) {
+    reasons.push(`Fetch: ${getErrorMessage(error)}`);
+  }
+
+  throw new Error(reasons.join(' · '));
+}
+
 export async function uploadReceipt(
   userId: string,
   billId: string,
@@ -60,14 +92,12 @@ export async function uploadReceipt(
 
   let buffer: ArrayBuffer;
   try {
-    const response = await fetch(photoUri);
-    if (!response.ok) throw new Error('Berkas foto tidak dapat dibuka.');
-    buffer = await response.arrayBuffer();
-  } catch {
+    buffer = await readPhotoBuffer(photoUri);
+  } catch (error) {
     throw new ReceiptServiceError(
       'PHOTO_UNREADABLE',
       422,
-      'Foto tidak dapat dibaca. Pilih ulang foto struk.',
+      `Foto tidak dapat dibaca: ${getErrorMessage(error)}`,
     );
   }
 
@@ -110,19 +140,23 @@ export async function uploadReceipt(
 async function functionErrorMessage(error: {
   message?: string;
   context?: unknown;
-}): Promise<{ status: number; message: string }> {
+}): Promise<{ status: number; code: string; message: string }> {
   let status = 0;
   const context = error.context;
   if (context && typeof (context as { status?: unknown }).status === 'number') {
     status = (context as { status: number }).status;
   }
 
+  let code = 'AI_REQUEST_FAILED';
   let message = error.message || 'Layanan pembaca struk tidak dapat dihubungi.';
   if (context && typeof (context as { json?: unknown }).json === 'function') {
     try {
       const body = (await (context as Response).json()) as {
-        error?: { message?: string };
+        error?: { code?: string; message?: string };
       };
+      if (typeof body?.error?.code === 'string') {
+        code = body.error.code;
+      }
       if (typeof body?.error?.message === 'string') {
         message = body.error.message;
       }
@@ -130,7 +164,7 @@ async function functionErrorMessage(error: {
       // Badan galat tidak selalu berupa JSON.
     }
   }
-  return { status, message };
+  return { status, code, message };
 }
 
 export async function requestExtraction(billId: string): Promise<ExtractionResponse> {
@@ -154,7 +188,7 @@ export async function requestExtraction(billId: string): Promise<ExtractionRespo
 
   if (result.error) {
     const detail = await functionErrorMessage(result.error);
-    throw new ReceiptServiceError('AI_REQUEST_FAILED', detail.status, detail.message);
+    throw new ReceiptServiceError(detail.code, detail.status, detail.message);
   }
 
   const extraction = result.data?.extraction;
