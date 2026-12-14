@@ -15,6 +15,7 @@ import { processParticipantDrafts } from './src/lib/participantDrafts';
 import { processPendingDeletions } from './src/lib/pendingDeletions';
 import { processPendingUploads } from './src/lib/pendingUploads';
 import type { RootStackParamList } from './src/navigation/types';
+import { ErrorBoundary } from './src/components/ErrorBoundary';
 import { AssignItemsScreen } from './src/screens/AssignItemsScreen';
 import { BillReviewScreen } from './src/screens/BillReviewScreen';
 import { EditChargesScreen } from './src/screens/EditChargesScreen';
@@ -68,8 +69,9 @@ export default function App() {
   }, []);
 
   return (
-    <SafeAreaProvider>
-      <NavigationContainer theme={navigationTheme}>
+    <ErrorBoundary>
+      <SafeAreaProvider>
+        <NavigationContainer theme={navigationTheme}>
         <StatusBar style="dark" />
         <Stack.Navigator
           screenOptions={{
@@ -126,7 +128,8 @@ export default function App() {
             options={{ title: 'Pengaturan', headerShown: false }}
           />
         </Stack.Navigator>
-      </NavigationContainer>
-    </SafeAreaProvider>
+        </NavigationContainer>
+      </SafeAreaProvider>
+    </ErrorBoundary>
   );
 }
