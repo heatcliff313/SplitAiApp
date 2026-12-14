@@ -54,6 +54,8 @@ export function AssignItemsScreen({ route, navigation }: AssignItemsScreenProps)
   const [saveDetail, setSaveDetail] = useState('');
   const [saveHeading, setSaveHeading] = useState('Penugasan gagal disimpan');
   const [queued, setQueued] = useState(false);
+  const [filter, setFilter] = useState<'all' | 'unassigned'>('all');
+  const [calculateMessage, setCalculateMessage] = useState('');
 
   const load = useCallback(async () => {
     setView('loading');
@@ -103,9 +105,18 @@ export function AssignItemsScreen({ route, navigation }: AssignItemsScreenProps)
     return ids.map((id) => participantName.get(id) ?? 'Peserta');
   };
 
-  const unassignedCount = detail
-    ? detail.items.filter((item) => (assignmentMap[item.id]?.length ?? 0) === 0).length
-    : 0;
+  const unassignedItems = detail
+    ? detail.items.filter((item) => (assignmentMap[item.id]?.length ?? 0) === 0)
+    : [];
+  const unassignedCount = unassignedItems.length;
+  const visibleItems =
+    detail && filter === 'unassigned' ? unassignedItems : detail?.items ?? [];
+  const calculateReason =
+    unassignedCount > 0
+      ? `${unassignedCount} item belum ditugaskan.`
+      : dirty
+        ? 'Simpan penugasan terlebih dahulu.'
+        : '';
 
   const totals = useMemo(() => {
     if (!detail) return [];
@@ -152,7 +163,12 @@ export function AssignItemsScreen({ route, navigation }: AssignItemsScreenProps)
       return next;
     });
     setDirty(true);
+    setCalculateMessage('');
     closePicker();
+  };
+
+  const openNextUnassigned = () => {
+    if (unassignedItems.length > 0) openPicker(unassignedItems[0]);
   };
 
   const handleSave = async () => {
@@ -172,6 +188,7 @@ export function AssignItemsScreen({ route, navigation }: AssignItemsScreenProps)
       await syncItemAssignments(detail.bill.id, assignments);
       await clearAssignmentDraft(detail.bill.id);
       setSaving(false);
+      setDirty(false);
       navigation.goBack();
     } catch (error) {
       setSaving(false);
@@ -248,51 +265,85 @@ export function AssignItemsScreen({ route, navigation }: AssignItemsScreenProps)
         />
       ) : null}
 
-      <Card title="Item">
-        {detail.items.map((item) => {
-          const names = assignedNames(item);
-          return (
-            <Pressable
-              key={item.id}
-              testID={`assign-item-${item.id}`}
-              accessibilityRole="button"
-              accessibilityLabel={`${item.name}, ${
-                names.length > 0 ? `dibagi ke ${names.join(', ')}` : 'belum ditugaskan'
-              }`}
-              onPress={() => openPicker(item)}
-              style={({ pressed }) => [styles.itemRow, pressed ? styles.itemRowPressed : null]}
-            >
-              <View style={styles.itemMain}>
-                <View style={styles.itemTitleRow}>
-                  <Text style={styles.itemName}>{item.name}</Text>
-                  {names.length === 0 ? (
-                    <Badge label="Belum ditugaskan" tone="warning" />
-                  ) : null}
-                </View>
-                <Text style={styles.itemMeta}>
-                  {item.qty} x {formatIDR(item.unitPrice)}
-                </Text>
-                {names.length > 0 ? (
-                  <View style={styles.nameBadges}>
-                    {names.map((name) => (
-                      <Badge key={`${item.id}-${name}`} label={name} />
-                    ))}
-                  </View>
-                ) : null}
-              </View>
-              <Text style={styles.itemTotal}>{formatIDR(item.lineTotal)}</Text>
-            </Pressable>
-          );
-        })}
+      <Card title="Status penugasan">
+        <View style={styles.statusRow}>
+          {unassignedCount > 0 ? (
+            <Badge
+              label={`${unassignedCount} item belum ditugaskan`}
+              tone="warning"
+            />
+          ) : (
+            <Badge label="Semua item sudah ditugaskan" tone="success" />
+          )}
+          <Text style={styles.helper}>{detail.items.length} item total</Text>
+        </View>
+        <View style={styles.filterRow}>
+          <Button
+            label="Semua item"
+            variant={filter === 'all' ? 'primary' : 'secondary'}
+            onPress={() => setFilter('all')}
+            style={styles.filterButton}
+          />
+          <Button
+            label={`Belum ditugaskan (${unassignedCount})`}
+            variant={filter === 'unassigned' ? 'primary' : 'secondary'}
+            onPress={() => setFilter('unassigned')}
+            style={styles.filterButton}
+          />
+        </View>
+        <Button
+          label="Lengkapi berikutnya"
+          variant="secondary"
+          disabled={unassignedCount === 0}
+          onPress={openNextUnassigned}
+        />
       </Card>
 
-      {unassignedCount > 0 ? (
-        <Notice
-          tone="warning"
-          title={`${unassignedCount} item belum ditugaskan`}
-          message="Ketuk item yang bertanda belum ditugaskan untuk memilih pemesannya."
-        />
-      ) : null}
+      <Card title={`Item (${visibleItems.length})`}>
+        {visibleItems.length === 0 ? (
+          <Text style={styles.helper}>
+            {filter === 'unassigned'
+              ? 'Semua item sudah ditugaskan.'
+              : 'Belum ada item pada tagihan ini.'}
+          </Text>
+        ) : (
+          visibleItems.map((item) => {
+            const names = assignedNames(item);
+            return (
+              <Pressable
+                key={item.id}
+                testID={`assign-item-${item.id}`}
+                accessibilityRole="button"
+                accessibilityLabel={`${item.name}, ${
+                  names.length > 0 ? `dibagi ke ${names.join(', ')}` : 'belum ditugaskan'
+                }`}
+                onPress={() => openPicker(item)}
+                style={({ pressed }) => [styles.itemRow, pressed ? styles.itemRowPressed : null]}
+              >
+                <View style={styles.itemMain}>
+                  <View style={styles.itemTitleRow}>
+                    <Text style={styles.itemName}>{item.name}</Text>
+                    {names.length === 0 ? (
+                      <Badge label="Belum ditugaskan" tone="warning" />
+                    ) : null}
+                  </View>
+                  <Text style={styles.itemMeta}>
+                    {item.qty} x {formatIDR(item.unitPrice)}
+                  </Text>
+                  {names.length > 0 ? (
+                    <View style={styles.nameBadges}>
+                      {names.map((name) => (
+                        <Badge key={`${item.id}-${name}`} label={name} />
+                      ))}
+                    </View>
+                  ) : null}
+                </View>
+                <Text style={styles.itemTotal}>{formatIDR(item.lineTotal)}</Text>
+              </Pressable>
+            );
+          })
+        )}
+      </Card>
 
       <Card title="Total sementara">
         {totals.length === 0 ? (
@@ -308,6 +359,28 @@ export function AssignItemsScreen({ route, navigation }: AssignItemsScreenProps)
         <Text style={styles.helper}>
           Subtotal sementara, belum termasuk pajak, biaya layanan, dan diskon.
         </Text>
+      </Card>
+
+      <Card title="Hitung pembagian">
+        {calculateReason ? (
+          <Notice
+            tone="warning"
+            title="Belum siap dihitung"
+            message={calculateReason}
+          />
+        ) : null}
+        <Button
+          label="Hitung pembagian"
+          disabled={Boolean(calculateReason)}
+          onPress={() =>
+            setCalculateMessage(
+              'Semua item sudah ditugaskan. Perhitungan final akan tersedia pada tahap berikutnya.',
+            )
+          }
+        />
+        {calculateMessage ? (
+          <Notice tone="info" title="Siap dihitung" message={calculateMessage} />
+        ) : null}
       </Card>
 
       {dirty ? (
@@ -446,6 +519,19 @@ const styles = StyleSheet.create({
     fontSize: typography.small,
     lineHeight: 20,
     color: colors.textMuted,
+  },
+  statusRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: spacing.sm,
+  },
+  filterRow: {
+    flexDirection: 'row',
+    gap: spacing.sm,
+  },
+  filterButton: {
+    flex: 1,
   },
   itemRow: {
     flexDirection: 'row',

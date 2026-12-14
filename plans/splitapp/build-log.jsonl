@@ -18,3 +18,5 @@
 {"at":"2026-12-14T02:20:09.591Z","task":"T-09","from":"doing","to":"done","note":"tsc lulus; 103/103 tes; expo-doctor 20/20; bundel Android lulus; hapus peserta + cascade penugasan teruji nyata"}
 {"at":"2026-12-14T02:23:19.997Z","task":"T-10","from":"todo","to":"doing","note":"mulai penugasan item, pembagian rata, total sementara, dan antrean offline"}
 {"at":"2026-12-14T02:25:42.863Z","task":"T-10","from":"doing","to":"done","note":"tsc lulus; 116/116 tes; expo-doctor 20/20; bundel Android lulus; UI penugasan + total sementara + antrean selesai; migrasi 0005 menunggu"}
+{"at":"2026-12-14T02:29:49.789Z","task":"T-11","from":"todo","to":"doing","note":"mulai filter item belum ditugaskan, tombol hitung, dan lompat ke item berikutnya"}
+{"at":"2026-12-14T02:31:14.837Z","task":"T-11","from":"doing","to":"done","note":"tsc lulus; 120/120 tes; expo-doctor 20/20; bundel Android lulus; filter, lompat item, dan gating hitung selesai; RPC penugasan teruji nyata"}

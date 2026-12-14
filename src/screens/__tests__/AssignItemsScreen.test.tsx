@@ -123,6 +123,58 @@ describe('AssignItemsScreen', () => {
     expect(screen.getByText('Rp 0')).toBeOnTheScreen();
   });
 
+  it('memfilter item yang belum ditugaskan', async () => {
+    await renderScreen();
+    expect(await screen.findByText('Nasi Goreng')).toBeOnTheScreen();
+
+    await fireEvent.press(screen.getByText('Belum ditugaskan (1)'));
+
+    expect(screen.queryByText('Nasi Goreng')).toBeNull();
+    expect(screen.getByText('Es Teh')).toBeOnTheScreen();
+
+    await fireEvent.press(screen.getByText('Semua item'));
+
+    expect(screen.getByText('Nasi Goreng')).toBeOnTheScreen();
+    expect(screen.getByText('Es Teh')).toBeOnTheScreen();
+  });
+
+  it('membuka item berikutnya yang belum ditugaskan', async () => {
+    await renderScreen();
+    expect(await screen.findByText('Nasi Goreng')).toBeOnTheScreen();
+
+    await fireEvent.press(screen.getByText('Lengkapi berikutnya'));
+
+    expect(await screen.findByText('Simpan item')).toBeOnTheScreen();
+    expect(screen.getAllByText('Es Teh').length).toBeGreaterThan(0);
+  });
+
+  it('menonaktifkan hitung pembagian selama ada item belum ditugaskan', async () => {
+    await renderScreen();
+    expect(await screen.findByText('Nasi Goreng')).toBeOnTheScreen();
+
+    expect(
+      screen.getByRole('button', { name: 'Hitung pembagian' }),
+    ).toBeDisabled();
+    expect(screen.getByText('1 item belum ditugaskan.')).toBeOnTheScreen();
+  });
+
+  it('mengaktifkan hitung pembagian setelah semua item ditugaskan', async () => {
+    getAssignmentsMock.mockResolvedValue({
+      'item-1': ['p1'],
+      'item-2': ['p1', 'p2'],
+    });
+
+    await renderScreen();
+    expect(await screen.findByText('Semua item sudah ditugaskan')).toBeOnTheScreen();
+
+    const calculate = screen.getByRole('button', { name: 'Hitung pembagian' });
+    expect(calculate).not.toBeDisabled();
+
+    await fireEvent.press(calculate);
+
+    expect(await screen.findByText('Siap dihitung')).toBeOnTheScreen();
+  });
+
   it('menugaskan item ke beberapa peserta dengan pembagian rata', async () => {
     await renderScreen();
     expect(await screen.findByText('Nasi Goreng')).toBeOnTheScreen();
