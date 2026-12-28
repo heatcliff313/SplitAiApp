@@ -74,8 +74,8 @@ function openFilePicker(source: PhotoSource): Promise<File | null> {
   });
 }
 
-async function pickWebPhoto(source: PhotoSource): Promise<PickOutcome> {
-  if (typeof document === 'undefined' || typeof URL === 'undefined') {
+async function photoFromWebFile(file: File, source: PhotoSource): Promise<PickOutcome> {
+  if (typeof URL === 'undefined') {
     return {
       status: 'error',
       source,
@@ -85,9 +85,6 @@ async function pickWebPhoto(source: PhotoSource): Promise<PickOutcome> {
 
   let objectUrl: string | null = null;
   try {
-    const file = await openFilePicker(source);
-    if (!file) return { status: 'cancelled' };
-
     objectUrl = URL.createObjectURL(file);
     let dimensions: { width: number; height: number };
     try {
@@ -121,10 +118,86 @@ async function pickWebPhoto(source: PhotoSource): Promise<PickOutcome> {
   }
 }
 
+async function pickWebPhoto(source: PhotoSource): Promise<PickOutcome> {
+  if (typeof document === 'undefined' || typeof URL === 'undefined') {
+    return {
+      status: 'error',
+      source,
+      message: 'Pemilih foto tidak tersedia di lingkungan ini.',
+    };
+  }
+
+  try {
+    const file = await openFilePicker(source);
+    if (!file) return { status: 'cancelled' };
+    return await photoFromWebFile(file, source);
+  } catch (error) {
+    return { status: 'error', source, message: getErrorMessage(error) };
+  }
+}
+
 export async function pickFromCamera(): Promise<PickOutcome> {
   return pickWebPhoto('camera');
 }
 
 export async function pickFromLibrary(): Promise<PickOutcome> {
   return pickWebPhoto('library');
+}
+
+function isEditableTarget(target: EventTarget | null): boolean {
+  if (!target || typeof HTMLElement === 'undefined') return false;
+  if (!(target instanceof HTMLElement)) return false;
+  const tag = target.tagName;
+  return tag === 'INPUT' || tag === 'TEXTAREA' || target.isContentEditable;
+}
+
+export function extractImageFileFromClipboard(
+  clipboardData: DataTransfer | null,
+): File | null {
+  if (!clipboardData) return null;
+
+  const items = clipboardData.items;
+  if (items) {
+    for (let index = 0; index < items.length; index += 1) {
+      const item = items[index];
+      if (item.kind === 'file' && item.type.startsWith('image/')) {
+        const file = item.getAsFile();
+        if (file) return file;
+      }
+    }
+  }
+
+  const files = clipboardData.files;
+  if (files) {
+    for (let index = 0; index < files.length; index += 1) {
+      const file = files[index];
+      if (file.type.startsWith('image/')) return file;
+    }
+  }
+
+  return null;
+}
+
+export function subscribeImagePaste(
+  onOutcome: (outcome: PickOutcome) => void,
+): () => void {
+  if (typeof window === 'undefined') return () => undefined;
+
+  let active = true;
+  const handlePaste = (event: ClipboardEvent) => {
+    if (isEditableTarget(event.target)) return;
+    const file = extractImageFileFromClipboard(event.clipboardData);
+    if (!file) return;
+
+    event.preventDefault();
+    void photoFromWebFile(file, 'library').then((outcome) => {
+      if (active) onOutcome(outcome);
+    });
+  };
+
+  window.addEventListener('paste', handlePaste);
+  return () => {
+    active = false;
+    window.removeEventListener('paste', handlePaste);
+  };
 }

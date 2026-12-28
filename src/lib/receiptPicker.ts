@@ -78,3 +78,9 @@ export async function pickFromLibrary(): Promise<PickOutcome> {
     return { status: 'error', source: 'library', message: getErrorMessage(error) };
   }
 }
+
+export function subscribeImagePaste(
+  _onOutcome: (outcome: PickOutcome) => void,
+): () => void {
+  return () => undefined;
+}
