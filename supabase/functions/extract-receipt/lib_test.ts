@@ -5,12 +5,16 @@ import {
   AiInvalidResponseError,
   AiTimeoutError,
   InvalidExtractionError,
+  buildCorsHeaders,
   buildDeepSeekPayload,
+  createRateLimiter,
   detectImageType,
   encodeBase64,
   extractReceiptWithDeepSeek,
+  isOriginAllowed,
   normalizeDate,
   normalizeExtraction,
+  parseAllowedOrigins,
   parseJsonContent,
   toAmount,
 } from './lib.ts';
@@ -257,4 +261,48 @@ Deno.test('detectImageType membaca format dari isi berkas', () => {
     'image/webp',
   );
   assertEquals(detectImageType(new Uint8Array([1, 2, 3, 4])), null);
+});
+
+Deno.test('parseAllowedOrigins menolak wildcard dan merapikan slash', () => {
+  assertEquals(
+    parseAllowedOrigins('https://app.example.com/, *, http://localhost:8081 '),
+    ['https://app.example.com', 'http://localhost:8081'],
+  );
+  assertEquals(parseAllowedOrigins(''), []);
+});
+
+Deno.test('isOriginAllowed dan buildCorsHeaders ketat terhadap origin', () => {
+  const allowed = 'https://app.example.com, http://localhost:8081';
+
+  assertEquals(isOriginAllowed(null, allowed), true);
+  assertEquals(isOriginAllowed('https://app.example.com', allowed), true);
+  assertEquals(isOriginAllowed('https://evil.example.com', allowed), false);
+  assertEquals(isOriginAllowed('https://evil.example.com', ''), false);
+
+  const okHeaders = buildCorsHeaders('https://app.example.com', allowed);
+  assertEquals(okHeaders['Access-Control-Allow-Origin'], 'https://app.example.com');
+  assertEquals(okHeaders['Vary'], 'Origin');
+
+  const blockedHeaders = buildCorsHeaders('https://evil.example.com', allowed);
+  assertEquals(blockedHeaders['Access-Control-Allow-Origin'], undefined);
+});
+
+Deno.test('createRateLimiter membatasi burst per user dan reset setelah jendela lewat', () => {
+  let now = 1_000;
+  const limiter = createRateLimiter({ maxRequests: 2, windowMs: 10_000, now: () => now });
+
+  assertEquals(limiter.check('user-a').allowed, true);
+  now = 2_000;
+  assertEquals(limiter.check('user-a').allowed, true);
+  now = 3_000;
+  const blocked = limiter.check('user-a');
+  assertEquals(blocked.allowed, false);
+  assertEquals(blocked.retryAfterSec, 8);
+
+  // User lain tidak ikut terblokir.
+  assertEquals(limiter.check('user-b').allowed, true);
+
+  // Setelah jendela lewat, user-a bisa mengirim lagi.
+  now = 11_001;
+  assertEquals(limiter.check('user-a').allowed, true);
 });

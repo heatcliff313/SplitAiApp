@@ -467,3 +467,93 @@ export function parseJsonContent(text: string): unknown {
 
   throw new AiInvalidResponseError();
 }
+
+const BASE_CORS_HEADERS: Record<string, string> = {
+  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
+  'Access-Control-Allow-Methods': 'POST, OPTIONS',
+};
+
+function normalizeOrigin(origin: string): string {
+  return origin.trim().replace(/\/+$/, '');
+}
+
+export function parseAllowedOrigins(raw: string): string[] {
+  return raw
+    .split(',')
+    .map(normalizeOrigin)
+    .filter((origin) => origin.length > 0 && origin !== '*');
+}
+
+export function isOriginAllowed(
+  requestOrigin: string | null,
+  allowedOriginEnv: string,
+): boolean {
+  if (!requestOrigin) return true;
+  const normalized = normalizeOrigin(requestOrigin);
+  if (!normalized) return true;
+  return parseAllowedOrigins(allowedOriginEnv).includes(normalized);
+}
+
+export function buildCorsHeaders(
+  requestOrigin: string | null,
+  allowedOriginEnv: string,
+): Record<string, string> {
+  const headers: Record<string, string> = { ...BASE_CORS_HEADERS };
+  if (!requestOrigin) return headers;
+
+  const normalized = normalizeOrigin(requestOrigin);
+  if (normalized && parseAllowedOrigins(allowedOriginEnv).includes(normalized)) {
+    headers['Access-Control-Allow-Origin'] = normalized;
+    headers['Vary'] = 'Origin';
+  }
+  return headers;
+}
+
+export type RateLimitResult = {
+  allowed: boolean;
+  retryAfterSec: number;
+};
+
+export function createRateLimiter(options: {
+  maxRequests: number;
+  windowMs: number;
+  now?: () => number;
+}): { check: (key: string) => RateLimitResult } {
+  const maxRequests = Math.max(1, Math.floor(options.maxRequests));
+  const windowMs = Math.max(1_000, Math.floor(options.windowMs));
+  const nowFn = options.now ?? Date.now;
+  const buckets = new Map<string, number[]>();
+
+  const pruneAll = (cutoff: number) => {
+    for (const [key, timestamps] of buckets) {
+      const fresh = timestamps.filter((ts) => ts > cutoff);
+      if (fresh.length === 0) {
+        buckets.delete(key);
+      } else {
+        buckets.set(key, fresh);
+      }
+    }
+  };
+
+  return {
+    check(key: string): RateLimitResult {
+      const now = nowFn();
+      const cutoff = now - windowMs;
+      if (buckets.size > 1_000) {
+        pruneAll(cutoff);
+      }
+
+      const fresh = (buckets.get(key) ?? []).filter((ts) => ts > cutoff);
+      if (fresh.length >= maxRequests) {
+        const oldest = fresh[0];
+        const retryAfterSec = Math.max(1, Math.ceil((oldest + windowMs - now) / 1_000));
+        buckets.set(key, fresh);
+        return { allowed: false, retryAfterSec };
+      }
+
+      fresh.push(now);
+      buckets.set(key, fresh);
+      return { allowed: true, retryAfterSec: 0 };
+    },
+  };
+}

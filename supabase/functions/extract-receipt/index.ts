@@ -2,31 +2,49 @@ import { createClient } from 'npm:@supabase/supabase-js@2.120.0';
 
 import {
   AiError,
+  buildCorsHeaders,
+  createRateLimiter,
   detectImageType,
   encodeBase64,
   extractReceiptWithDeepSeek,
+  isOriginAllowed,
   type ReceiptExtraction,
 } from './lib.ts';
 
-const CORS_HEADERS: Record<string, string> = {
-  'Access-Control-Allow-Origin': '*',
-  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
-  'Access-Control-Allow-Methods': 'POST, OPTIONS',
-};
+function parsePositiveInt(raw: string | undefined, fallback: number): number {
+  const value = Number(raw);
+  return Number.isFinite(value) && value > 0 ? Math.floor(value) : fallback;
+}
 
 const MAX_IMAGE_BYTES = 8 * 1024 * 1024;
 const UUID_PATTERN =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
-function json(status: number, body: unknown): Response {
+const rateLimiter = createRateLimiter({
+  maxRequests: parsePositiveInt(Deno.env.get('RATE_LIMIT_MAX'), 10),
+  windowMs: parsePositiveInt(Deno.env.get('RATE_LIMIT_WINDOW_MS'), 60_000),
+});
+
+function json(
+  status: number,
+  body: unknown,
+  corsHeaders: Record<string, string>,
+  extraHeaders?: Record<string, string>,
+): Response {
   return new Response(JSON.stringify(body), {
     status,
-    headers: { ...CORS_HEADERS, 'Content-Type': 'application/json' },
+    headers: { ...corsHeaders, 'Content-Type': 'application/json', ...extraHeaders },
   });
 }
 
-function fail(status: number, code: string, message: string): Response {
-  return json(status, { error: { code, message } });
+function fail(
+  status: number,
+  code: string,
+  message: string,
+  corsHeaders: Record<string, string>,
+  extraHeaders?: Record<string, string>,
+): Response {
+  return json(status, { error: { code, message } }, corsHeaders, extraHeaders);
 }
 
 type RequestBody = {
@@ -35,11 +53,21 @@ type RequestBody = {
 };
 
 Deno.serve(async (request: Request): Promise<Response> => {
+  const allowedOriginEnv = Deno.env.get('ALLOWED_ORIGIN') ?? '';
+  const requestOrigin = request.headers.get('Origin');
+  const corsHeaders = buildCorsHeaders(requestOrigin, allowedOriginEnv);
+
   if (request.method === 'OPTIONS') {
-    return new Response(null, { status: 204, headers: CORS_HEADERS });
+    if (!isOriginAllowed(requestOrigin, allowedOriginEnv)) {
+      return new Response(null, { status: 403, headers: corsHeaders });
+    }
+    return new Response(null, { status: 204, headers: corsHeaders });
+  }
+  if (!isOriginAllowed(requestOrigin, allowedOriginEnv)) {
+    return fail(403, 'ORIGIN_FORBIDDEN', 'Origin tidak diizinkan.', corsHeaders);
   }
   if (request.method !== 'POST') {
-    return fail(405, 'METHOD_NOT_ALLOWED', 'Gunakan metode POST.');
+    return fail(405, 'METHOD_NOT_ALLOWED', 'Gunakan metode POST.', corsHeaders);
   }
 
   const supabaseUrl = Deno.env.get('SUPABASE_URL') ?? '';
@@ -47,10 +75,10 @@ Deno.serve(async (request: Request): Promise<Response> => {
   const deepseekKey = Deno.env.get('DEEPSEEK_API_KEY') ?? '';
 
   if (!supabaseUrl || !anonKey) {
-    return fail(500, 'SERVER_MISCONFIGURED', 'Konfigurasi Supabase di server belum lengkap.');
+    return fail(500, 'SERVER_MISCONFIGURED', 'Konfigurasi Supabase di server belum lengkap.', corsHeaders);
   }
   if (!deepseekKey) {
-    return fail(500, 'AI_NOT_CONFIGURED', 'Kunci layanan AI belum diatur di server.');
+    return fail(500, 'AI_NOT_CONFIGURED', 'Kunci layanan AI belum diatur di server.', corsHeaders);
   }
 
   const authHeader = request.headers.get('Authorization') ?? '';
@@ -58,7 +86,7 @@ Deno.serve(async (request: Request): Promise<Response> => {
     ? authHeader.slice(7).trim()
     : '';
   if (!accessToken) {
-    return fail(401, 'UNAUTHORIZED', 'Sesi perangkat tidak ditemukan.');
+    return fail(401, 'UNAUTHORIZED', 'Sesi perangkat tidak ditemukan.', corsHeaders);
   }
 
   const supabase = createClient(supabaseUrl, anonKey, {
@@ -68,20 +96,31 @@ Deno.serve(async (request: Request): Promise<Response> => {
 
   const { data: userData, error: userError } = await supabase.auth.getUser(accessToken);
   if (userError || !userData.user) {
-    return fail(401, 'UNAUTHORIZED', 'Sesi perangkat tidak sah atau sudah berakhir.');
+    return fail(401, 'UNAUTHORIZED', 'Sesi perangkat tidak sah atau sudah berakhir.', corsHeaders);
   }
   const userId = userData.user.id;
+
+  const limit = rateLimiter.check(userId);
+  if (!limit.allowed) {
+    return fail(
+      429,
+      'RATE_LIMITED',
+      'Terlalu banyak permintaan pembacaan struk. Coba lagi sebentar lagi.',
+      corsHeaders,
+      { 'Retry-After': String(limit.retryAfterSec) },
+    );
+  }
 
   let body: RequestBody;
   try {
     body = (await request.json()) as RequestBody;
   } catch {
-    return fail(400, 'INVALID_BODY', 'Isi permintaan bukan JSON yang valid.');
+    return fail(400, 'INVALID_BODY', 'Isi permintaan bukan JSON yang valid.', corsHeaders);
   }
 
   const billId = typeof body.billId === 'string' ? body.billId.trim() : '';
   if (!UUID_PATTERN.test(billId)) {
-    return fail(400, 'INVALID_BILL_ID', 'Pengenal tagihan tidak valid.');
+    return fail(400, 'INVALID_BILL_ID', 'Pengenal tagihan tidak valid.', corsHeaders);
   }
 
   const requestedPath =
@@ -95,21 +134,21 @@ Deno.serve(async (request: Request): Promise<Response> => {
 
   if (billError) {
     console.error('bill_lookup_failed', { billId, code: billError.code });
-    return fail(500, 'DB_ERROR', 'Tagihan tidak dapat dibaca saat ini.');
+    return fail(500, 'DB_ERROR', 'Tagihan tidak dapat dibaca saat ini.', corsHeaders);
   }
   if (!bill) {
-    return fail(404, 'BILL_NOT_FOUND', 'Tagihan tidak ditemukan untuk sesi ini.');
+    return fail(404, 'BILL_NOT_FOUND', 'Tagihan tidak ditemukan untuk sesi ini.', corsHeaders);
   }
   if (bill.owner_id !== userId) {
-    return fail(403, 'FORBIDDEN', 'Tagihan ini bukan milik sesi Anda.');
+    return fail(403, 'FORBIDDEN', 'Tagihan ini bukan milik sesi Anda.', corsHeaders);
   }
 
   const receiptPath = bill.receipt_path ?? requestedPath;
   if (!receiptPath) {
-    return fail(400, 'RECEIPT_NOT_READY', 'Foto struk belum tersedia untuk tagihan ini.');
+    return fail(400, 'RECEIPT_NOT_READY', 'Foto struk belum tersedia untuk tagihan ini.', corsHeaders);
   }
   if (!receiptPath.startsWith(`${userId}/`) || receiptPath.includes('..')) {
-    return fail(403, 'FORBIDDEN', 'Foto struk ini bukan milik sesi Anda.');
+    return fail(403, 'FORBIDDEN', 'Foto struk ini bukan milik sesi Anda.', corsHeaders);
   }
 
   const { data: blob, error: downloadError } = await supabase.storage
@@ -117,19 +156,19 @@ Deno.serve(async (request: Request): Promise<Response> => {
     .download(receiptPath);
 
   if (downloadError || !blob) {
-    return fail(404, 'RECEIPT_NOT_FOUND', 'Foto struk tidak ditemukan di penyimpanan.');
+    return fail(404, 'RECEIPT_NOT_FOUND', 'Foto struk tidak ditemukan di penyimpanan.', corsHeaders);
   }
   if (blob.size > MAX_IMAGE_BYTES) {
-    return fail(413, 'RECEIPT_TOO_LARGE', 'Ukuran foto struk melebihi batas 8 MB.');
+    return fail(413, 'RECEIPT_TOO_LARGE', 'Ukuran foto struk melebihi batas 8 MB.', corsHeaders);
   }
   if (blob.size === 0) {
-    return fail(422, 'RECEIPT_EMPTY', 'Foto struk kosong atau tidak dapat dibaca.');
+    return fail(422, 'RECEIPT_EMPTY', 'Foto struk kosong atau tidak dapat dibaca.', corsHeaders);
   }
 
   const bytes = new Uint8Array(await blob.arrayBuffer());
   const contentType = detectImageType(bytes);
   if (!contentType) {
-    return fail(415, 'UNSUPPORTED_IMAGE', 'Format foto harus JPEG, PNG, WebP, atau GIF.');
+    return fail(415, 'UNSUPPORTED_IMAGE', 'Format foto harus JPEG, PNG, WebP, atau GIF.', corsHeaders);
   }
 
   const startedAt = Date.now();
@@ -148,14 +187,18 @@ Deno.serve(async (request: Request): Promise<Response> => {
       durationMs,
     });
 
-    return json(200, {
-      extraction,
-      meta: {
-        model: 'deepseek-flash',
-        durationMs,
-        uncertainCount: extraction.items.filter((item) => item.uncertain).length,
+    return json(
+      200,
+      {
+        extraction,
+        meta: {
+          model: 'deepseek-flash',
+          durationMs,
+          uncertainCount: extraction.items.filter((item) => item.uncertain).length,
+        },
       },
-    });
+      corsHeaders,
+    );
   } catch (error) {
     const durationMs = Date.now() - startedAt;
     if (error instanceof AiError) {
@@ -164,10 +207,10 @@ Deno.serve(async (request: Request): Promise<Response> => {
         code: error.code,
         durationMs,
       });
-      return fail(error.status, error.code, error.message);
+      return fail(error.status, error.code, error.message, corsHeaders);
     }
 
     console.error('receipt_extract_failed', { billId, code: 'INTERNAL', durationMs });
-    return fail(500, 'INTERNAL', 'Terjadi kesalahan saat membaca struk.');
+    return fail(500, 'INTERNAL', 'Terjadi kesalahan saat membaca struk.', corsHeaders);
   }
 });
