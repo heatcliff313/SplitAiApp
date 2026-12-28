@@ -152,7 +152,7 @@ describe('BillReviewScreen', () => {
     await renderScreen();
 
     expect(await screen.findByText('Warung Sederhana')).toBeOnTheScreen();
-    await fireEvent.press(screen.getByText('Edit item'));
+    await fireEvent.press(screen.getByRole('button', { name: 'Edit item' }));
 
     expect(navigate).toHaveBeenCalledWith('EditItems', { billId: 'bill-1' });
   });
@@ -161,7 +161,7 @@ describe('BillReviewScreen', () => {
     await renderScreen();
 
     expect(await screen.findByText('Warung Sederhana')).toBeOnTheScreen();
-    await fireEvent.press(screen.getByText('Koreksi biaya'));
+    await fireEvent.press(screen.getByRole('button', { name: 'Koreksi biaya' }));
 
     expect(navigate).toHaveBeenCalledWith('EditCharges', { billId: 'bill-1' });
   });
@@ -179,7 +179,7 @@ describe('BillReviewScreen', () => {
     await renderScreen();
 
     expect(await screen.findByText('Warung Sederhana')).toBeOnTheScreen();
-    await fireEvent.press(screen.getByText('Bagikan item'));
+    await fireEvent.press(screen.getByRole('button', { name: 'Bagikan item' }));
 
     expect(navigate).toHaveBeenCalledWith('AssignItems', { billId: 'bill-1' });
   });
@@ -188,16 +188,17 @@ describe('BillReviewScreen', () => {
     await renderScreen();
 
     expect(await screen.findByText('Warung Sederhana')).toBeOnTheScreen();
-    await fireEvent.press(screen.getByText('Lihat pembagian'));
+    await fireEvent.press(screen.getByRole('button', { name: 'Ringkasan' }));
 
     expect(navigate).toHaveBeenCalledWith('SplitSummary', { billId: 'bill-1' });
   });
 
-  it('membuka proses ulang foto dari layar hasil', async () => {
+  it('membuka proses ulang foto dari menu lainnya', async () => {
     await renderScreen();
 
     expect(await screen.findByText('Warung Sederhana')).toBeOnTheScreen();
-    await fireEvent.press(screen.getByText('Proses ulang foto'));
+    await fireEvent.press(screen.getByRole('button', { name: 'Opsi lainnya' }));
+    await fireEvent.press(await screen.findByRole('button', { name: 'Proses ulang foto' }));
 
     expect(navigate).toHaveBeenCalledWith('Reprocess', { billId: 'bill-1' });
   });
@@ -206,7 +207,8 @@ describe('BillReviewScreen', () => {
     await renderScreen();
     expect(await screen.findByText('Warung Sederhana')).toBeOnTheScreen();
 
-    await fireEvent.press(screen.getByText('Hapus tagihan'));
+    await fireEvent.press(screen.getByRole('button', { name: 'Opsi lainnya' }));
+    await fireEvent.press(await screen.findByRole('button', { name: 'Hapus tagihan' }));
     expect(await screen.findByText('Hapus tagihan?')).toBeOnTheScreen();
     expect(screen.getByText(/beserta item, peserta, penugasan, dan foto struk/)).toBeOnTheScreen();
 
@@ -221,7 +223,8 @@ describe('BillReviewScreen', () => {
     await renderScreen();
     expect(await screen.findByText('Warung Sederhana')).toBeOnTheScreen();
 
-    await fireEvent.press(screen.getByText('Hapus tagihan'));
+    await fireEvent.press(screen.getByRole('button', { name: 'Opsi lainnya' }));
+    await fireEvent.press(await screen.findByRole('button', { name: 'Hapus tagihan' }));
     await fireEvent.press(screen.getByText('Ya, hapus tagihan'));
 
     expect(await screen.findByText('Menunggu koneksi')).toBeOnTheScreen();
@@ -236,7 +239,8 @@ describe('BillReviewScreen', () => {
     await renderScreen();
     expect(await screen.findByText('Warung Sederhana')).toBeOnTheScreen();
 
-    await fireEvent.press(screen.getByText('Hapus tagihan'));
+    await fireEvent.press(screen.getByRole('button', { name: 'Opsi lainnya' }));
+    await fireEvent.press(await screen.findByRole('button', { name: 'Hapus tagihan' }));
     await fireEvent.press(screen.getByText('Ya, hapus tagihan'));
 
     expect(await screen.findByText('Tagihan dihapus')).toBeOnTheScreen();

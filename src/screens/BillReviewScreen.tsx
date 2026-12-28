@@ -1,5 +1,6 @@
 import { useCallback, useState } from 'react';
-import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Modal, Pressable, StyleSheet, Text, View } from 'react-native';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { useFocusEffect } from '@react-navigation/native';
 
 import { Badge } from '../components/Badge';
@@ -9,7 +10,9 @@ import { Card } from '../components/Card';
 import { Notice } from '../components/Notice';
 import { Screen } from '../components/Screen';
 import { SectionTitle } from '../components/SectionTitle';
+import { ConfirmModal } from '../components/ui/ConfirmModal';
 import { Stepper } from '../components/ui/Stepper';
+import { StickyActionBar } from '../components/ui/StickyActionBar';
 import {
   deleteBill,
   deleteReceipt,
@@ -20,7 +23,7 @@ import { describeError, getErrorMessage, isNetworkError } from '../lib/errors';
 import { enqueuePendingDeletion } from '../lib/pendingDeletions';
 import { formatDateID, formatIDR } from '../lib/format';
 import type { BillItem } from '../lib/types';
-import { colors, spacing, typography } from '../theme';
+import { colors, radii, shadows, spacing, typography } from '../theme';
 
 type BillReviewScreenProps = {
   route: { params: { billId: string } };
@@ -48,6 +51,7 @@ export function BillReviewScreen({ route, navigation }: BillReviewScreenProps) {
   const { billId } = route.params;
   const [state, setState] = useState<ViewState>({ status: 'loading' });
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const [moreVisible, setMoreVisible] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [deleteError, setDeleteError] = useState('');
   const [deleteDetail, setDeleteDetail] = useState('');
@@ -161,7 +165,30 @@ export function BillReviewScreen({ route, navigation }: BillReviewScreenProps) {
     bill.status === 'draft' ? 'Draf' : bill.status === 'ready' ? 'Siap' : 'Dibagikan';
 
   return (
-    <Screen safeTop={false} header={flowHeader}>
+    <Screen
+      safeTop={false}
+      header={flowHeader}
+      contentStyle={styles.screenContent}
+      footer={
+        <StickyActionBar>
+          <View style={styles.footerActions}>
+            <Button
+              label="Ringkasan"
+              variant="secondary"
+              accessibilityHint="Membuka ringkasan pembagian tagihan."
+              onPress={() => navigation.navigate('SplitSummary', { billId })}
+              style={styles.footerButton}
+            />
+            <Button
+              label="Bagikan item"
+              accessibilityHint="Membuka layar pembagian item ke peserta."
+              onPress={() => navigation.navigate('AssignItems', { billId })}
+              style={styles.footerButton}
+            />
+          </View>
+        </StickyActionBar>
+      }
+    >
       <SectionTitle
         title="Hasil struk"
         subtitle="Periksa item dan biaya sebelum menentukan siapa memesan apa."
@@ -176,6 +203,33 @@ export function BillReviewScreen({ route, navigation }: BillReviewScreenProps) {
           {formatIDR(bill.total)}
         </Text>
         <Text style={styles.totalLabel}>Total tagihan</Text>
+
+        <View style={styles.quickActions}>
+          <QuickActionTile
+            icon="create-outline"
+            label="Edit"
+            accessibilityLabel="Edit item"
+            onPress={() => navigation.navigate('EditItems', { billId })}
+          />
+          <QuickActionTile
+            icon="calculator-outline"
+            label="Biaya"
+            accessibilityLabel="Koreksi biaya"
+            onPress={() => navigation.navigate('EditCharges', { billId })}
+          />
+          <QuickActionTile
+            icon="people-outline"
+            label="Peserta"
+            accessibilityLabel="Peserta"
+            onPress={() => navigation.navigate('Participants', { billId })}
+          />
+          <QuickActionTile
+            icon="ellipsis-horizontal"
+            label="Lainnya"
+            accessibilityLabel="Opsi lainnya"
+            onPress={() => setMoreVisible(true)}
+          />
+        </View>
       </Card>
 
       <Card title="Ringkasan biaya">
@@ -236,67 +290,6 @@ export function BillReviewScreen({ route, navigation }: BillReviewScreenProps) {
         </Card>
       )}
 
-      <Card title="Tindakan">
-        <Button
-          label="Edit item"
-          variant="secondary"
-          onPress={() => navigation.navigate('EditItems', { billId })}
-        />
-        <Button
-          label="Koreksi biaya"
-          variant="secondary"
-          onPress={() => navigation.navigate('EditCharges', { billId })}
-        />
-        <Button
-          label="Peserta"
-          variant="secondary"
-          onPress={() => navigation.navigate('Participants', { billId })}
-        />
-        <Button
-          label="Bagikan item"
-          variant="secondary"
-          onPress={() => navigation.navigate('AssignItems', { billId })}
-        />
-        <Button
-          label="Lihat pembagian"
-          variant="secondary"
-          onPress={() => navigation.navigate('SplitSummary', { billId })}
-        />
-        <Button
-          label="Proses ulang foto"
-          variant="ghost"
-          onPress={() => navigation.navigate('Reprocess', { billId })}
-        />
-        <Button
-          label="Hapus tagihan"
-          variant="danger"
-          onPress={() => setConfirmDelete(true)}
-        />
-      </Card>
-
-      {confirmDelete ? (
-        <Card title="Hapus tagihan?">
-          <Notice
-            tone="warning"
-            title={`Hapus ${bill.title ?? 'tagihan ini'}?`}
-            message={`Tagihan ${formatIDR(
-              bill.total,
-            )} beserta item, peserta, penugasan, dan foto struk akan dihapus.`}
-          />
-          <Button
-            label="Ya, hapus tagihan"
-            variant="danger"
-            loading={deleting}
-            onPress={() => void handleDelete()}
-          />
-          <Button
-            label="Batal"
-            variant="secondary"
-            onPress={() => setConfirmDelete(false)}
-          />
-        </Card>
-      ) : null}
-
       {photoRetryPath ? (
         <Card title="Tagihan dihapus">
           <Notice
@@ -342,7 +335,100 @@ export function BillReviewScreen({ route, navigation }: BillReviewScreenProps) {
         Angka bertanda Periksa berasal dari bacaan AI. Setelah item diedit, penanda keraguan
         dibersihkan.
       </Text>
+
+      <Modal
+        visible={moreVisible}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setMoreVisible(false)}
+      >
+        <View style={styles.sheetRoot}>
+          <Pressable
+            style={styles.sheetBackdrop}
+            accessibilityLabel="Tutup opsi lainnya"
+            onPress={() => setMoreVisible(false)}
+          />
+          <View style={styles.sheet}>
+            <View style={styles.sheetHeader}>
+              <Text style={styles.sheetTitle}>Opsi lainnya</Text>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Tutup"
+                onPress={() => setMoreVisible(false)}
+                style={styles.sheetClose}
+              >
+                <Ionicons name="close" size={18} color={colors.text} />
+              </Pressable>
+            </View>
+
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Proses ulang foto"
+              onPress={() => {
+                setMoreVisible(false);
+                navigation.navigate('Reprocess', { billId });
+              }}
+              style={({ pressed }) => [styles.sheetItem, pressed ? styles.sheetItemPressed : null]}
+            >
+              <Ionicons name="refresh-outline" size={20} color={colors.text} />
+              <Text style={styles.sheetItemLabel}>Proses ulang foto</Text>
+            </Pressable>
+
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Hapus tagihan"
+              onPress={() => {
+                setMoreVisible(false);
+                setConfirmDelete(true);
+              }}
+              style={({ pressed }) => [styles.sheetItem, pressed ? styles.sheetItemPressed : null]}
+            >
+              <Ionicons name="trash-outline" size={20} color={colors.danger} />
+              <Text style={[styles.sheetItemLabel, styles.sheetItemDanger]}>Hapus tagihan</Text>
+            </Pressable>
+          </View>
+        </View>
+      </Modal>
+
+      <ConfirmModal
+        visible={confirmDelete}
+        title="Hapus tagihan?"
+        message={`Tagihan ${bill.title ?? 'ini'} (${formatIDR(
+          bill.total,
+        )}) beserta item, peserta, penugasan, dan foto struk akan dihapus.`}
+        confirmLabel="Ya, hapus tagihan"
+        destructive
+        loading={deleting}
+        onConfirm={() => void handleDelete()}
+        onCancel={() => setConfirmDelete(false)}
+      />
     </Screen>
+  );
+}
+
+function QuickActionTile({
+  icon,
+  label,
+  accessibilityLabel,
+  onPress,
+}: {
+  icon: keyof typeof Ionicons.glyphMap;
+  label: string;
+  accessibilityLabel: string;
+  onPress: () => void;
+}) {
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={accessibilityLabel}
+      onPress={onPress}
+      style={({ pressed }) => [styles.quickTile, pressed ? styles.quickTilePressed : null]}
+    >
+      <Ionicons name={icon} size={20} color={colors.text} />
+      <Text numberOfLines={1} style={styles.quickTileLabel}>
+        {label}
+      </Text>
+    </Pressable>
   );
 }
 
@@ -504,5 +590,111 @@ const styles = StyleSheet.create({
     fontSize: typography.tiny,
     color: colors.textMuted,
     lineHeight: 18,
+  },
+  screenContent: {
+    paddingBottom: spacing.lg,
+  },
+  quickActions: {
+    flexDirection: 'row',
+    gap: spacing.sm,
+    paddingTop: spacing.md,
+    marginTop: spacing.xs,
+    borderTopWidth: 1,
+    borderTopColor: colors.border,
+  },
+  quickTile: {
+    flex: 1,
+    minWidth: 0,
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 4,
+    paddingVertical: spacing.sm,
+    paddingHorizontal: spacing.xs,
+    borderRadius: radii.md,
+    backgroundColor: colors.surfaceMuted,
+    borderWidth: 1,
+    borderColor: colors.border,
+  },
+  quickTilePressed: {
+    opacity: 0.72,
+  },
+  quickTileLabel: {
+    fontSize: typography.tiny,
+    fontWeight: '700',
+    color: colors.text,
+  },
+  footerActions: {
+    flexDirection: 'row',
+    gap: spacing.sm,
+  },
+  footerButton: {
+    flex: 1,
+    minWidth: 0,
+    paddingHorizontal: spacing.sm,
+  },
+  sheetRoot: {
+    flex: 1,
+    justifyContent: 'flex-end',
+  },
+  sheetBackdrop: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    backgroundColor: 'rgba(15, 23, 42, 0.45)',
+  },
+  sheet: {
+    ...shadows.nav,
+    width: '100%',
+    maxWidth: 480,
+    alignSelf: 'center',
+    backgroundColor: colors.surface,
+    borderTopLeftRadius: radii.xl,
+    borderTopRightRadius: radii.xl,
+    borderWidth: 1,
+    borderColor: colors.border,
+    padding: spacing.lg,
+    gap: spacing.xs,
+  },
+  sheetHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingBottom: spacing.sm,
+    borderBottomWidth: 1,
+    borderBottomColor: colors.border,
+  },
+  sheetTitle: {
+    fontSize: typography.subheading,
+    fontWeight: '800',
+    color: colors.text,
+  },
+  sheetClose: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    backgroundColor: colors.surfaceMuted,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  sheetItem: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.md,
+    minHeight: 48,
+    paddingHorizontal: spacing.sm,
+    borderRadius: radii.md,
+  },
+  sheetItemPressed: {
+    backgroundColor: colors.surfaceMuted,
+  },
+  sheetItemLabel: {
+    fontSize: typography.body,
+    fontWeight: '600',
+    color: colors.text,
+  },
+  sheetItemDanger: {
+    color: colors.danger,
   },
 });
