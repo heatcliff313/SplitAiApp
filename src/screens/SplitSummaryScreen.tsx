@@ -236,8 +236,8 @@ export function SplitSummaryScreen({ route, navigation }: SplitSummaryScreenProp
         <SectionTitle title="Pembagian" />
         <Notice
           tone="warning"
-          title={`${unassignedItems.length} item belum ditugaskan`}
-          message="Lengkapi penugasan item terlebih dahulu agar total setiap peserta akurat."
+          title={`${unassignedItems.length} item belum dipilih`}
+          message="Lengkapi dulu item yang belum dipilih agar total tiap peserta akurat."
         />
         <Button
           label="Lengkapi item"
@@ -312,7 +312,7 @@ export function SplitSummaryScreen({ route, navigation }: SplitSummaryScreenProp
       showFeedback({
         tone: 'success',
         title: 'Siap dibagikan',
-        message: 'Teks sudah dikirim ke aplikasi yang Anda pilih.',
+        message: 'Teks sudah dikirim ke aplikasi yang kamu pilih.',
       });
       return;
     }
@@ -483,12 +483,12 @@ export function SplitSummaryScreen({ route, navigation }: SplitSummaryScreenProp
                 {formatIDR(split.roundingDifference)}
               </Text>
             ) : (
-              <Text style={styles.roundingHint}>Nominal eksak</Text>
+              <Text style={styles.roundingHint}>Nominal pas</Text>
             )}
           </View>
           <SegmentedControl
             options={[
-              { label: 'Eksak', value: '0' },
+              { label: 'Pas', value: '0' },
               { label: 'Rp 100', value: '100' },
               { label: 'Rp 500', value: '500' },
               { label: 'Rp 1.000', value: '1000' },
@@ -606,7 +606,7 @@ export function SplitSummaryScreen({ route, navigation }: SplitSummaryScreenProp
         Subtotal item {formatIDR(split.subtotal)} · diskon {formatIDR(split.discount)} · layanan{' '}
         {formatIDR(split.serviceCharge)} · pajak {formatIDR(split.tax)}.
       </Text>
-      <Text style={styles.buildTag}>Build {APP_BUILD}</Text>
+      <Text style={styles.buildTag}>Versi {APP_BUILD}</Text>
 
       {/* Floating Share Action Sheet */}
       <Modal

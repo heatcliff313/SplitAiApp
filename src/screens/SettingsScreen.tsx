@@ -82,12 +82,12 @@ export function SettingsScreen({ navigation }: SettingsScreenProps) {
       <Screen contentStyle={styles.content}>
         <SectionTitle
           title="Pengaturan"
-          subtitle="Atur cara SplitApp membagi dan membagikan tagihan."
+          subtitle="Atur cara PatunganAI membagi dan membagikan tagihan."
         />
 
         <Card>
           <View style={styles.profileRow}>
-            <Avatar name="SplitApp User" size={52} />
+            <Avatar name="PatunganAI User" size={52} />
             <View style={styles.profileText}>
               <Text style={styles.profileName}>Akun perangkat</Text>
               <Text style={styles.profileMeta}>Sesi anonim aktif · tanpa registrasi</Text>
@@ -111,7 +111,7 @@ export function SettingsScreen({ navigation }: SettingsScreenProps) {
         <Card title="Pembulatan default">
           <SegmentedControl
             options={[
-              { label: 'Eksak', value: '0' },
+              { label: 'Pas', value: '0' },
               { label: 'Rp 100', value: '100' },
               { label: 'Rp 500', value: '500' },
               { label: 'Rp 1.000', value: '1000' },
@@ -186,7 +186,7 @@ export function SettingsScreen({ navigation }: SettingsScreenProps) {
         {saved ? <Notice tone="success" title="Tersimpan" message={saved} /> : null}
         {error ? <Notice tone="error" title="Pengaturan gagal disimpan" message={error} /> : null}
 
-        <Text style={styles.build}>SplitApp · Build {APP_BUILD}</Text>
+        <Text style={styles.build}>PatunganAI · Versi {APP_BUILD}</Text>
       </Screen>
 
       <BottomNav

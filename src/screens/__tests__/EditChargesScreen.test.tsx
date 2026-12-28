@@ -122,7 +122,7 @@ describe('EditChargesScreen', () => {
     expect(await screen.findByTestId('proposed-total')).toBeOnTheScreen();
 
     await fireEvent.changeText(screen.getByLabelText('Diskon'), '10000');
-    await fireEvent.press(screen.getByText('Pakai total usulan'));
+    await fireEvent.press(screen.getByText('Pakai total otomatis'));
 
     expect(screen.getByLabelText('Total tagihan')).toHaveDisplayValue('104725');
 

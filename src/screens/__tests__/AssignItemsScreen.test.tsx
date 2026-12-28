@@ -134,7 +134,7 @@ describe('AssignItemsScreen', () => {
     expect(screen.getByText('1/2 terbagi')).toBeOnTheScreen();
     expect(screen.getAllByText('Rp 50.000').length).toBeGreaterThan(0);
     expect(screen.getByText('1 dari 2 item sudah terbagi')).toBeOnTheScreen();
-    expect(screen.getByLabelText('Quick assign Andi')).toBeOnTheScreen();
+    expect(screen.getByLabelText('Tandai cepat Andi')).toBeOnTheScreen();
   });
 
   it('memfilter item yang belum ditugaskan', async () => {
@@ -271,7 +271,7 @@ describe('AssignItemsScreen', () => {
         { name: 'Sari' },
       ]);
     });
-    expect(await screen.findByLabelText('Quick assign Sari')).toBeOnTheScreen();
+    expect(await screen.findByLabelText('Tandai cepat Sari')).toBeOnTheScreen();
   });
 
   it('menonaktifkan penyimpanan bila belum ada peserta', async () => {

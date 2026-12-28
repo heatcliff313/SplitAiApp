@@ -280,7 +280,7 @@ export function HomeScreen() {
             </View>
           </View>
           <Money value={monthTotal} size={30} weight="800" color={colors.text} />
-          <Text style={styles.summaryMeta}>{monthBills.length} sesi bulan ini</Text>
+          <Text style={styles.summaryMeta}>{monthBills.length} tagihan bulan ini</Text>
         </Card>
 
         <SearchField value={query} onChangeText={setQuery} />
@@ -319,7 +319,7 @@ export function HomeScreen() {
           <View style={styles.historyHeaderText}>
             <Text style={styles.historyTitle}>Riwayat Tagihan</Text>
             <Text style={styles.historySub}>
-              {filteredHistory.length} sesi{fromCache ? ' · offline' : ''}
+              {filteredHistory.length} tagihan{fromCache ? ' · offline' : ''}
             </Text>
           </View>
           {history.length > 0 ? (
@@ -479,7 +479,7 @@ export function HomeScreen() {
           : null}
 
         <Text style={styles.footer}>
-          Data terpisah per perangkat. Build {APP_BUILD}
+          Data terpisah per perangkat. Versi {APP_BUILD}
         </Text>
       </Screen>
 

@@ -212,7 +212,7 @@ export function EditChargesScreen({ route, navigation }: EditChargesScreenProps)
 
         <Card title="Total tagihan">
           <View style={styles.proposedBox}>
-            <Text style={styles.proposedLabel}>Total usulan</Text>
+            <Text style={styles.proposedLabel}>Total otomatis</Text>
             <Text style={styles.proposedValue} testID="proposed-total">
               {formatIDR(proposedTotal)}
             </Text>
@@ -221,7 +221,7 @@ export function EditChargesScreen({ route, navigation }: EditChargesScreenProps)
             Dihitung dari subtotal item dikurangi diskon ditambah biaya layanan dan pajak.
           </Text>
           <Button
-            label="Pakai total usulan"
+            label="Pakai total otomatis"
             variant="secondary"
             onPress={() => {
               setTotal(String(proposedTotal));
@@ -238,8 +238,8 @@ export function EditChargesScreen({ route, navigation }: EditChargesScreenProps)
         {mismatch ? (
           <Notice
             tone="warning"
-            title="Total berbeda dari usulan"
-            message={`Selisih ${formatIDR(Math.abs(difference))} dari total usulan ${formatIDR(
+            title="Total berbeda dari hitungan"
+            message={`Selisih ${formatIDR(Math.abs(difference))} dari total otomatis ${formatIDR(
               proposedTotal,
             )}. Konfirmasi diperlukan sebelum menyimpan.`}
           />
@@ -252,7 +252,7 @@ export function EditChargesScreen({ route, navigation }: EditChargesScreenProps)
               title="Simpan total manual?"
               message={`Total yang diisi ${formatIDR(
                 parsed.total,
-              )}, sedangkan usulan ${formatIDR(proposedTotal)}.`}
+              )}, sedangkan total otomatis ${formatIDR(proposedTotal)}.`}
             />
             <Button
               label="Ya, simpan total manual"
@@ -260,7 +260,7 @@ export function EditChargesScreen({ route, navigation }: EditChargesScreenProps)
               loading={saving}
             />
             <Button
-              label="Gunakan total usulan"
+              label="Pakai total otomatis"
               variant="secondary"
               onPress={() => {
                 setTotal(String(proposedTotal));

@@ -257,7 +257,7 @@ export function AssignItemsScreen({ route, navigation }: AssignItemsScreenProps)
       return;
     }
     if (unassignedCount > 0) {
-      setSaveError(`${unassignedCount} item belum ditugaskan.`);
+      setSaveError(`${unassignedCount} item belum dipilih.`);
       return;
     }
 
@@ -340,13 +340,13 @@ export function AssignItemsScreen({ route, navigation }: AssignItemsScreenProps)
             <View style={styles.quickBarHeader}>
               <Text style={styles.quickBarTitle}>
                 {quickParticipant
-                  ? `Quick assign: ${quickParticipant.name}`
-                  : 'Ketuk nama untuk quick-assign'}
+                  ? `Tandai cepat: ${quickParticipant.name}`
+                  : 'Ketuk nama untuk tandai cepat'}
               </Text>
               {quickParticipant ? (
                 <Pressable
                   accessibilityRole="button"
-                  accessibilityLabel="Selesai quick assign"
+                  accessibilityLabel="Selesai tandai cepat"
                   onPress={() => setQuickAssignId(null)}
                 >
                   <Text style={styles.quickDone}>Selesai</Text>
@@ -365,7 +365,7 @@ export function AssignItemsScreen({ route, navigation }: AssignItemsScreenProps)
                     key={participant.id}
                     accessibilityRole="button"
                     accessibilityState={{ selected: active }}
-                    accessibilityLabel={`Quick assign ${participant.name}`}
+                    accessibilityLabel={`Tandai cepat ${participant.name}`}
                     onPress={() =>
                       setQuickAssignId((current) =>
                         current === participant.id ? null : participant.id,
@@ -511,7 +511,7 @@ export function AssignItemsScreen({ route, navigation }: AssignItemsScreenProps)
       {visibleItems.length === 0 ? (
         <Notice
           tone="success"
-          title="Semua item sudah ditugaskan"
+          title="Semua item sudah dipilih"
           message={
             filter === 'unassigned'
               ? 'Tidak ada item yang tersisa.'
@@ -529,7 +529,7 @@ export function AssignItemsScreen({ route, navigation }: AssignItemsScreenProps)
               testID={`assign-item-${item.id}`}
               accessibilityRole="button"
               accessibilityLabel={`${item.name}, ${
-                names.length > 0 ? `dibagi ke ${names.join(', ')}` : 'belum ditugaskan'
+                names.length > 0 ? `dibagi ke ${names.join(', ')}` : 'belum dipilih'
               }`}
               onPress={() => openPicker(item)}
               style={({ pressed }) => [
@@ -550,7 +550,7 @@ export function AssignItemsScreen({ route, navigation }: AssignItemsScreenProps)
 
               <View style={styles.itemBottom}>
                 {names.length === 0 ? (
-                  <Badge label="Belum ditugaskan" tone="warning" />
+                  <Badge label="Belum dipilih" tone="warning" />
                 ) : (
                   <View style={styles.assigneeRow}>
                     <View style={styles.avatarStack}>
@@ -696,8 +696,8 @@ export function AssignItemsScreen({ route, navigation }: AssignItemsScreenProps)
                 ) : (
                   <Notice
                     tone="warning"
-                    title="Belum ditugaskan"
-                    message="Item ini akan ditandai belum ditugaskan."
+                    title="Belum dipilih"
+                    message="Item ini akan ditandai belum dipilih."
                   />
                 )}
 
@@ -736,7 +736,7 @@ export function AssignItemsScreen({ route, navigation }: AssignItemsScreenProps)
                 if (addPersonError) setAddPersonError('');
               }}
               onSubmitEditing={() => void handleAddParticipants()}
-              placeholder="mis. Andi, Budi, Sari"
+              placeholder="Contoh: Andi, Budi, Sari"
               placeholderTextColor={colors.textMuted}
               maxLength={200}
               style={styles.modalInput}

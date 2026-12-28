@@ -19,7 +19,7 @@ describe('buildShareText', () => {
     expect(text).toContain('Rekap tagihan — Warung Sederhana');
     expect(text).toContain('14 Desember 2026');
     expect(text).toContain('Total tagihan: Rp 105.000');
-    expect(text).toContain('Nominal: apa adanya');
+    expect(text).toContain('Nominal: pas');
     expect(text).toContain('Andi: Rp 78.750');
     expect(text).toContain('Budi: Rp 26.250');
     expect(text).toContain('Dibagi dengan PatunganAI.');

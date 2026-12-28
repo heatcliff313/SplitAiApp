@@ -147,7 +147,7 @@ export function NewBillScreen({ onExtracted }: NewBillScreenProps = {}) {
           setIssue({
             title: 'Izin kamera diperlukan',
             message:
-              'Kamera tidak dapat dibuka tanpa izin. Anda tetap bisa memilih foto struk dari galeri.',
+              'Kamera tidak dapat dibuka tanpa izin. Kamu tetap bisa memilih foto struk dari galeri.',
             retry: 'gallery',
           });
         } else {
@@ -296,7 +296,7 @@ export function NewBillScreen({ onExtracted }: NewBillScreenProps = {}) {
         title="Unggah struk"
         subtitle="Ambil foto struk yang terang dan tidak terpotong. Foto diperkecil dan dibersihkan dari metadata sebelum diunggah."
       />
-      <Text style={styles.buildTag}>Build {APP_BUILD}</Text>
+      <Text style={styles.buildTag}>Versi {APP_BUILD}</Text>
 
       {photo ? (
         <Card title="Pratinjau struk">
@@ -447,7 +447,7 @@ export function NewBillScreen({ onExtracted }: NewBillScreenProps = {}) {
             <Notice
               tone="warning"
               title="Perlu diperiksa"
-              message={`${uncertainCount} angka ditandai meragukan. Periksa sebelum membagikan tagihan.`}
+              message={`${uncertainCount} angka perlu dicek. Periksa dulu sebelum membagikan tagihan.`}
             />
           ) : null}
           <Text style={styles.helper}>

@@ -34,7 +34,7 @@ export function buildShareText(input: ShareTextInput): string {
     `Nominal: ${
       input.mode === 'round'
         ? `bulat ke atas ${formatIDR(input.roundIncrement ?? 500)}`
-        : 'apa adanya'
+        : 'pas'
     }`,
     '',
   ];

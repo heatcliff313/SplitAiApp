@@ -280,7 +280,7 @@ describe('SplitSummaryScreen', () => {
 
     await renderScreen();
 
-    expect(await screen.findByText('1 item belum ditugaskan')).toBeOnTheScreen();
+    expect(await screen.findByText('1 item belum dipilih')).toBeOnTheScreen();
     await fireEvent.press(screen.getByText('Lengkapi item'));
 
     expect(navigate).toHaveBeenCalledWith('AssignItems', { billId: 'bill-1' });

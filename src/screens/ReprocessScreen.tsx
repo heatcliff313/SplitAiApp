@@ -198,13 +198,13 @@ export function ReprocessScreen({ route, navigation }: ReprocessScreenProps) {
     <Screen safeTop={false}>
       <SectionTitle
         title="Proses ulang foto"
-        subtitle="Baca ulang struk yang sama. Item lama tidak diubah sampai Anda menyetujui hasil baru."
+        subtitle="Baca ulang struk yang sama. Item lama tidak diubah sampai kamu menyetujui hasil baru."
       />
 
       <Notice
         tone="info"
         title="Item lama aman"
-        message="Hasil baru hanya menggantikan item dan biaya setelah Anda menekan Gunakan hasil baru."
+        message="Hasil baru hanya menggantikan item dan biaya setelah kamu menekan Gunakan hasil baru."
       />
 
       <Card title="Foto tersimpan">
@@ -311,7 +311,7 @@ export function ReprocessScreen({ route, navigation }: ReprocessScreenProps) {
             <Notice
               tone="warning"
               title="Perlu diperiksa"
-              message={`${result.meta?.uncertainCount} angka ditandai meragukan.`}
+              message={`${result.meta?.uncertainCount} angka perlu dicek.`}
             />
           ) : null}
           <Button
@@ -363,7 +363,7 @@ export function ReprocessScreen({ route, navigation }: ReprocessScreenProps) {
         </View>
       ) : null}
 
-      <Text style={styles.buildTag}>Build {APP_BUILD}</Text>
+      <Text style={styles.buildTag}>Versi {APP_BUILD}</Text>
     </Screen>
   );
 }

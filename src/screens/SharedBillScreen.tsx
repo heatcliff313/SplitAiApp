@@ -364,7 +364,7 @@ export function SharedBillScreen({ route }: SharedBillScreenProps) {
       ) : null}
 
       {/* Pilih identitas / tambah teman */}
-      <Card title="Kamu siapa?">
+      <Card title="Siapa namamu?">
         <Text style={styles.helper}>
           Pilih namamu atau pilih nama teman untuk membantu menandai pesanannya.
         </Text>
@@ -493,7 +493,7 @@ export function SharedBillScreen({ route }: SharedBillScreenProps) {
             <View style={styles.itemBottom}>
               <View style={styles.assigneeChips}>
                 {assignedNames.length === 0 ? (
-                  <Badge label="Belum diklaim" tone="warning" />
+                  <Badge label="Belum dipilih" tone="warning" />
                 ) : (
                   <>
                     {assignedNames.map((n, index) => (
@@ -555,7 +555,7 @@ export function SharedBillScreen({ route }: SharedBillScreenProps) {
         {unclaimedItems.length > 0 ? (
           <Notice
             tone="warning"
-            title={`${unclaimedItems.length} item belum diklaim`}
+            title={`${unclaimedItems.length} item belum dipilih`}
             message={unclaimedItems.map((i) => i.name).join(', ')}
           />
         ) : null}
@@ -650,7 +650,7 @@ export function SharedBillScreen({ route }: SharedBillScreenProps) {
               <TextInput
                 value={itemName}
                 onChangeText={setItemName}
-                placeholder="mis. Es Teh Manis"
+                placeholder="Contoh: Es Teh Manis"
                 placeholderTextColor={colors.textMuted}
                 maxLength={80}
                 style={styles.modalInput}
