@@ -6,6 +6,7 @@ import {
   ScrollView,
   StyleSheet,
   Text,
+  useWindowDimensions,
   Vibration,
   View,
 } from 'react-native';
@@ -15,7 +16,7 @@ import { Badge } from '../components/Badge';
 import { Button } from '../components/Button';
 import { Card } from '../components/Card';
 import { Notice } from '../components/Notice';
-import { Screen } from '../components/Screen';
+import { Screen, CONTENT_MAX_WIDTH } from '../components/Screen';
 import { SectionTitle } from '../components/SectionTitle';
 import { Avatar } from '../components/ui/Avatar';
 import { Money } from '../components/ui/Money';
@@ -55,6 +56,9 @@ type AssignItemsScreenProps = {
 
 export function AssignItemsScreen({ route, navigation }: AssignItemsScreenProps) {
   const { billId } = route.params;
+  const { width } = useWindowDimensions();
+  const compact = width < 380;
+  const stackFilter = width < 480;
   const [view, setView] = useState<'loading' | 'ready' | 'error'>('loading');
   const [detail, setDetail] = useState<BillDetail | null>(null);
   const [participants, setParticipants] = useState<Participant[]>([]);
@@ -271,7 +275,7 @@ export function AssignItemsScreen({ route, navigation }: AssignItemsScreenProps)
       header={
         <View>
           <Stepper steps={['Struk', 'Peserta', 'Bagi']} current={1} />
-          <View style={styles.quickBar}>
+          <View style={[styles.quickBar, compact ? styles.quickBarCompact : null]}>
             <View style={styles.quickBarHeader}>
               <Text style={styles.quickBarTitle}>
                 {quickParticipant
@@ -387,18 +391,18 @@ export function AssignItemsScreen({ route, navigation }: AssignItemsScreenProps)
           )}
           <Text style={styles.helper}>{detail.items.length} item total</Text>
         </View>
-        <View style={styles.filterRow}>
+        <View style={[styles.filterRow, stackFilter ? styles.filterRowStack : null]}>
           <Button
             label="Semua item"
             variant={filter === 'all' ? 'primary' : 'secondary'}
             onPress={() => setFilter('all')}
-            style={styles.filterButton}
+            style={stackFilter ? undefined : styles.filterButton}
           />
           <Button
             label={`Belum ditugaskan (${unassignedCount})`}
             variant={filter === 'unassigned' ? 'primary' : 'secondary'}
             onPress={() => setFilter('unassigned')}
-            style={styles.filterButton}
+            style={stackFilter ? undefined : styles.filterButton}
           />
         </View>
         <Button
@@ -627,11 +631,17 @@ const styles = StyleSheet.create({
     color: colors.textMuted,
   },
   quickBar: {
+    width: '100%',
+    maxWidth: CONTENT_MAX_WIDTH,
+    alignSelf: 'center',
     paddingHorizontal: spacing.xl,
     paddingTop: spacing.xs,
     paddingBottom: spacing.md,
     gap: spacing.sm,
     backgroundColor: colors.background,
+  },
+  quickBarCompact: {
+    paddingHorizontal: spacing.lg,
   },
   quickBarHeader: {
     flexDirection: 'row',
@@ -686,6 +696,9 @@ const styles = StyleSheet.create({
   filterRow: {
     flexDirection: 'row',
     gap: spacing.sm,
+  },
+  filterRowStack: {
+    flexDirection: 'column',
   },
   filterButton: {
     flex: 1,

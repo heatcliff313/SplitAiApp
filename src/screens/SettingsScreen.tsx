@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { KeyboardAvoidingView, Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
 
 import { Avatar } from '../components/ui/Avatar';
@@ -75,7 +75,10 @@ export function SettingsScreen({ navigation }: SettingsScreenProps) {
   };
 
   return (
-    <View style={styles.root}>
+    <KeyboardAvoidingView
+      style={styles.root}
+      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+    >
       <Screen contentStyle={styles.content}>
         <SectionTitle
           title="Pengaturan"
@@ -170,7 +173,7 @@ export function SettingsScreen({ navigation }: SettingsScreenProps) {
               value={contactInput}
               onChangeText={setContactInput}
               onSubmitEditing={addContact}
-              placeholder="Tambah nama teman"
+              placeholder="Nama teman"
               placeholderTextColor={colors.textMuted}
               maxLength={40}
               style={[styles.input, styles.addInput]}
@@ -192,7 +195,7 @@ export function SettingsScreen({ navigation }: SettingsScreenProps) {
         onScan={() => navigation.navigate('NewBill')}
         onSettings={() => undefined}
       />
-    </View>
+    </KeyboardAvoidingView>
   );
 }
 
@@ -244,6 +247,7 @@ const styles = StyleSheet.create({
   },
   addInput: {
     flex: 1,
+    minWidth: 0,
   },
   contactRow: {
     flexDirection: 'row',

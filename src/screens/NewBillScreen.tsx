@@ -6,6 +6,7 @@ import {
   Image,
   StyleSheet,
   Text,
+  useWindowDimensions,
   View,
 } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
@@ -62,6 +63,8 @@ type NewBillScreenProps = {
 };
 
 export function NewBillScreen({ onExtracted }: NewBillScreenProps = {}) {
+  const { width } = useWindowDimensions();
+  const stackDropActions = width < 480;
   const [photo, setPhoto] = useState<PreparedPhoto | null>(null);
   const [busy, setBusy] = useState<PhotoSource | null>(null);
   const [preparing, setPreparing] = useState(false);
@@ -325,7 +328,7 @@ export function NewBillScreen({ onExtracted }: NewBillScreenProps = {}) {
         </Card>
       ) : (
         <Card>
-          <View style={styles.dropzone}>
+          <View style={[styles.dropzone, stackDropActions ? styles.dropzoneCompact : null]}>
             <View style={styles.dropIcon}>
               <Ionicons name="cloud-upload-outline" size={28} color={colors.accentPressed} />
             </View>
@@ -333,14 +336,14 @@ export function NewBillScreen({ onExtracted }: NewBillScreenProps = {}) {
             <Text style={styles.helper}>
               Ambil foto baru atau pilih dari galeri. Izin kamera diminta hanya saat diperlukan.
             </Text>
-            <View style={styles.dropActions}>
+            <View style={[styles.dropActions, stackDropActions ? styles.dropActionsStack : null]}>
               <Button
                 label="Ambil dengan kamera"
                 loading={busy === 'camera'}
                 disabled={loading}
                 onPress={() => void pick('camera')}
                 accessibilityHint="Meminta izin kamera lalu membuka kamera perangkat."
-                style={styles.dropAction}
+                style={stackDropActions ? undefined : styles.dropAction}
               />
               <Button
                 label="Pilih dari galeri"
@@ -349,7 +352,7 @@ export function NewBillScreen({ onExtracted }: NewBillScreenProps = {}) {
                 disabled={loading}
                 onPress={() => void pick('library')}
                 accessibilityHint="Membuka galeri foto perangkat."
-                style={styles.dropAction}
+                style={stackDropActions ? undefined : styles.dropAction}
               />
             </View>
           </View>
@@ -492,6 +495,9 @@ const styles = StyleSheet.create({
     backgroundColor: '#F8FAFC',
     padding: spacing.xl,
   },
+  dropzoneCompact: {
+    padding: spacing.lg,
+  },
   dropIcon: {
     width: 60,
     height: 60,
@@ -512,6 +518,9 @@ const styles = StyleSheet.create({
     gap: spacing.sm,
     width: '100%',
     marginTop: spacing.sm,
+  },
+  dropActionsStack: {
+    flexDirection: 'column',
   },
   dropAction: {
     flex: 1,

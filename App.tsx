@@ -1,6 +1,11 @@
 import { useEffect } from 'react';
-import { AppState } from 'react-native';
-import { DefaultTheme, NavigationContainer, type Theme } from '@react-navigation/native';
+import { AppState, Platform, StyleSheet, View } from 'react-native';
+import {
+  DefaultTheme,
+  NavigationContainer,
+  type LinkingOptions,
+  type Theme,
+} from '@react-navigation/native';
 import {
   createNativeStackNavigator,
   type NativeStackScreenProps,
@@ -50,6 +55,24 @@ const navigationTheme: Theme = {
   },
 };
 
+const linking: LinkingOptions<RootStackParamList> = {
+  prefixes: [],
+  config: {
+    screens: {
+      Home: '',
+      NewBill: 'scan',
+      Settings: 'settings',
+      BillReview: 'bill/:billId',
+      EditItems: 'bill/:billId/items',
+      EditCharges: 'bill/:billId/charges',
+      Reprocess: 'bill/:billId/reprocess',
+      Participants: 'bill/:billId/participants',
+      AssignItems: 'bill/:billId/assign',
+      SplitSummary: 'bill/:billId/summary',
+    },
+  },
+};
+
 export default function App() {
   useEffect(() => {
     const run = async () => {
@@ -68,10 +91,10 @@ export default function App() {
     return () => subscription.remove();
   }, []);
 
-  return (
+  const appContent = (
     <ErrorBoundary>
       <SafeAreaProvider>
-        <NavigationContainer theme={navigationTheme}>
+        <NavigationContainer theme={navigationTheme} linking={linking}>
         <StatusBar style="dark" />
         <Stack.Navigator
           screenOptions={{
@@ -132,4 +155,17 @@ export default function App() {
       </SafeAreaProvider>
     </ErrorBoundary>
   );
+
+  if (Platform.OS === 'web') {
+    return <View style={styles.webShell}>{appContent}</View>;
+  }
+
+  return appContent;
 }
+
+const styles = StyleSheet.create({
+  webShell: {
+    flex: 1,
+    backgroundColor: colors.background,
+  },
+});

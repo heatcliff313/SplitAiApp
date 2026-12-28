@@ -39,7 +39,10 @@ export function SegmentedControl({
             onPress={() => select(option.value)}
             style={[styles.option, active ? styles.activeOption : null]}
           >
-            <Text style={[styles.label, active ? styles.activeLabel : null]}>
+            <Text
+              numberOfLines={1}
+              style={[styles.label, active ? styles.activeLabel : null]}
+            >
               {option.label}
             </Text>
           </Pressable>
@@ -59,20 +62,22 @@ const styles = StyleSheet.create({
   },
   option: {
     flex: 1,
+    minWidth: 0,
     minHeight: 38,
     borderRadius: radii.pill,
     alignItems: 'center',
     justifyContent: 'center',
-    paddingHorizontal: spacing.sm,
+    paddingHorizontal: spacing.xs,
   },
   activeOption: {
     ...shadows.card,
     backgroundColor: colors.surface,
   },
   label: {
-    fontSize: typography.small,
+    fontSize: typography.tiny,
     color: colors.textMuted,
     fontWeight: '600',
+    textAlign: 'center',
   },
   activeLabel: {
     color: colors.text,

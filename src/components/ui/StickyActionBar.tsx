@@ -1,7 +1,8 @@
 import type { ReactNode } from 'react';
-import { StyleSheet, View, type ViewStyle } from 'react-native';
+import { StyleSheet, useWindowDimensions, View, type ViewStyle } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { CONTENT_MAX_WIDTH } from '../Screen';
 import { colors, shadows, spacing } from '../../theme';
 
 type StickyActionBarProps = {
@@ -11,6 +12,7 @@ type StickyActionBarProps = {
 
 export function StickyActionBar({ children, style }: StickyActionBarProps) {
   const insets = useSafeAreaInsets();
+  const { width } = useWindowDimensions();
   return (
     <View
       style={[
@@ -19,7 +21,9 @@ export function StickyActionBar({ children, style }: StickyActionBarProps) {
         style,
       ]}
     >
-      {children}
+      <View style={[styles.inner, width < 380 ? styles.innerCompact : null]}>
+        {children}
+      </View>
     </View>
   );
 }
@@ -30,8 +34,16 @@ const styles = StyleSheet.create({
     backgroundColor: colors.surface,
     borderTopWidth: 1,
     borderTopColor: colors.border,
-    paddingHorizontal: spacing.xl,
     paddingTop: spacing.md,
+  },
+  inner: {
+    width: '100%',
+    maxWidth: CONTENT_MAX_WIDTH,
+    alignSelf: 'center',
+    paddingHorizontal: spacing.xl,
     gap: spacing.sm,
+  },
+  innerCompact: {
+    paddingHorizontal: spacing.lg,
   },
 });

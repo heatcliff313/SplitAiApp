@@ -1,4 +1,4 @@
-import { StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
 
 import { Button } from '../Button';
@@ -19,10 +19,12 @@ export function EmptyState({
   actionLabel,
   onAction,
 }: EmptyStateProps) {
+  const { height } = useWindowDimensions();
+  const short = height < 760;
   return (
-    <View style={styles.container}>
-      <View style={styles.iconWrap}>
-        <Ionicons name={icon} size={32} color={colors.accentPressed} />
+    <View style={[styles.container, short ? styles.containerShort : null]}>
+      <View style={[styles.iconWrap, short ? styles.iconWrapShort : null]}>
+        <Ionicons name={icon} size={short ? 26 : 32} color={colors.accentPressed} />
       </View>
       <Text style={styles.title}>{title}</Text>
       <Text style={styles.message}>{message}</Text>
@@ -40,6 +42,10 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.xl,
     paddingVertical: spacing.xxl,
   },
+  containerShort: {
+    paddingHorizontal: spacing.lg,
+    paddingVertical: spacing.md,
+  },
   iconWrap: {
     width: 68,
     height: 68,
@@ -48,6 +54,12 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     marginBottom: spacing.xs,
+  },
+  iconWrapShort: {
+    width: 52,
+    height: 52,
+    borderRadius: 26,
+    marginBottom: 0,
   },
   title: {
     fontSize: typography.subheading,

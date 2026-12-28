@@ -1,8 +1,10 @@
 import type { ReactNode } from 'react';
-import { ScrollView, StyleSheet, View, type ViewStyle } from 'react-native';
+import { ScrollView, StyleSheet, useWindowDimensions, View, type ViewStyle } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { colors, spacing } from '../theme';
+
+export const CONTENT_MAX_WIDTH = 720;
 
 type ScreenProps = {
   children: ReactNode;
@@ -21,16 +23,25 @@ export function Screen({
   footer,
   safeTop = true,
 }: ScreenProps) {
+  const { width } = useWindowDimensions();
+  const compact = width < 380;
+  const bodyStyle = [
+    styles.content,
+    compact ? styles.contentCompact : null,
+    footer ? styles.contentWithFooter : null,
+    contentStyle,
+  ];
+
   const body = scroll ? (
     <ScrollView
-      contentContainerStyle={[styles.content, footer ? styles.contentWithFooter : null, contentStyle]}
+      contentContainerStyle={bodyStyle}
       keyboardShouldPersistTaps="handled"
       showsVerticalScrollIndicator={false}
     >
       {children}
     </ScrollView>
   ) : (
-    <View style={[styles.content, styles.fill, contentStyle]}>{children}</View>
+    <View style={[bodyStyle, styles.fill]}>{children}</View>
   );
 
   return (
@@ -51,20 +62,24 @@ const styles = StyleSheet.create({
     backgroundColor: colors.background,
   },
   content: {
+    width: '100%',
+    maxWidth: CONTENT_MAX_WIDTH,
+    alignSelf: 'center',
     paddingHorizontal: spacing.xl,
     paddingTop: spacing.lg,
     paddingBottom: spacing.xxl,
     gap: spacing.lg,
   },
+  contentCompact: {
+    paddingHorizontal: spacing.lg,
+  },
   contentWithFooter: {
     paddingBottom: spacing.lg,
   },
   header: {
-    paddingHorizontal: spacing.xl,
     paddingTop: spacing.sm,
   },
   footer: {
-    paddingHorizontal: spacing.xl,
     paddingTop: spacing.sm,
   },
   fill: {

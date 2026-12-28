@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
@@ -51,6 +51,9 @@ function currentMonthKey(): string {
 export function HomeScreen() {
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
   const insets = useSafeAreaInsets();
+  const { height } = useWindowDimensions();
+  const shortViewport = height < 760;
+  const compactNav = height < 520;
   const [status, setStatus] = useState<Status>('loading');
   const [message, setMessage] = useState('');
   const [history, setHistory] = useState<BillSummary[]>([]);
@@ -245,7 +248,13 @@ export function HomeScreen() {
 
   return (
     <View style={styles.root}>
-      <Screen contentStyle={styles.content}>
+      <Screen
+        contentStyle={
+          shortViewport
+            ? { ...styles.content, ...styles.contentShort }
+            : styles.content
+        }
+      >
         <View style={styles.brandRow}>
           <View style={styles.mark}>
             <Ionicons name="receipt-outline" size={18} color="#FFFFFF" />
@@ -478,7 +487,11 @@ export function HomeScreen() {
         <View
           style={[
             styles.deleteBarWrap,
-            { bottom: insets.bottom + 92 },
+            {
+              bottom:
+                Math.max(insets.bottom, compactNav ? spacing.xs : spacing.sm) +
+                (compactNav ? 74 : 96),
+            },
           ]}
         >
           <Pressable
@@ -531,6 +544,10 @@ const styles = StyleSheet.create({
   content: {
     paddingBottom: 160,
     gap: spacing.lg,
+  },
+  contentShort: {
+    paddingTop: spacing.md,
+    gap: spacing.md,
   },
   brandRow: {
     flexDirection: 'row',
@@ -764,10 +781,12 @@ const styles = StyleSheet.create({
     position: 'absolute',
     left: spacing.lg,
     right: spacing.lg,
-    alignItems: 'stretch',
+    alignItems: 'center',
   },
   deleteBar: {
     ...shadows.action,
+    width: '100%',
+    maxWidth: 520,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',

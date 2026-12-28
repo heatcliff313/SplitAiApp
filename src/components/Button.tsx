@@ -98,6 +98,7 @@ const styles = StyleSheet.create({
     fontSize: typography.body,
     fontWeight: '700',
     letterSpacing: -0.1,
+    textAlign: 'center',
   },
   disabled: {
     opacity: 0.5,

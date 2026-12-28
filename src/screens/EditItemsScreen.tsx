@@ -423,10 +423,12 @@ const styles = StyleSheet.create({
   },
   qtyField: {
     flex: 1,
+    minWidth: 0,
     gap: spacing.xs,
   },
   priceField: {
     flex: 2,
+    minWidth: 0,
     gap: spacing.xs,
   },
   fieldLabel: {
@@ -434,6 +436,7 @@ const styles = StyleSheet.create({
     color: colors.textMuted,
   },
   numberInput: {
+    minWidth: 0,
     minHeight: 48,
     borderWidth: 1,
     borderColor: colors.border,

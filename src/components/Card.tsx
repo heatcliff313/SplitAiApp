@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { StyleSheet, Text, View, type ViewStyle } from 'react-native';
+import { StyleSheet, Text, useWindowDimensions, View, type ViewStyle } from 'react-native';
 
 import { colors, radii, shadows, spacing, typography } from '../theme';
 
@@ -11,8 +11,9 @@ type CardProps = {
 };
 
 export function Card({ children, title, subtitle, style }: CardProps) {
+  const { width } = useWindowDimensions();
   return (
-    <View style={[styles.card, style]}>
+    <View style={[styles.card, width < 380 ? styles.cardCompact : null, style]}>
       {title ? <Text style={styles.title}>{title}</Text> : null}
       {subtitle ? <Text style={styles.subtitle}>{subtitle}</Text> : null}
       {children}
@@ -29,6 +30,9 @@ const styles = StyleSheet.create({
     borderColor: colors.border,
     padding: spacing.xl,
     gap: spacing.md,
+  },
+  cardCompact: {
+    padding: spacing.lg,
   },
   title: {
     fontSize: typography.subheading,
