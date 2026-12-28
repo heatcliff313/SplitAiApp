@@ -4,6 +4,7 @@ import {
   Animated,
   AppState,
   Image,
+  Platform,
   StyleSheet,
   Text,
   useWindowDimensions,
@@ -39,7 +40,9 @@ import { processReceipt, type ReceiptStage } from '../lib/receiptPipeline';
 import {
   pickFromCamera,
   pickFromLibrary,
+  subscribeImagePaste,
   type PhotoSource,
+  type PickOutcome,
 } from '../lib/receiptPicker';
 import { ensureAnonymousSession } from '../lib/supabase';
 import { colors, radii, spacing, typography } from '../theme';
@@ -128,24 +131,15 @@ export function NewBillScreen({ onExtracted }: NewBillScreenProps = {}) {
     return () => loop.stop();
   }, [processing, pulse]);
 
-  const resetFlow = () => {
+  const resetFlow = useCallback(() => {
     billIdRef.current = null;
     setResult(null);
     setStage('idle');
     setErrorMessage('');
-  };
+  }, []);
 
-  const pick = useCallback(
-    async (source: PhotoSource) => {
-      if (processing || preparing) return;
-
-      setIssue(null);
-      if (stage !== 'idle') resetFlow();
-      setBusy(source);
-
-      const outcome = source === 'camera' ? await pickFromCamera() : await pickFromLibrary();
-      setBusy(null);
-
+  const handleOutcome = useCallback(
+    async (outcome: PickOutcome) => {
       if (outcome.status === 'cancelled') return;
 
       if (outcome.status === 'permission-denied') {
@@ -185,8 +179,33 @@ export function NewBillScreen({ onExtracted }: NewBillScreenProps = {}) {
       }
       setPhoto(prepared);
     },
-    [preparing, processing, stage],
+    [],
   );
+
+  const pick = useCallback(
+    async (source: PhotoSource) => {
+      if (processing || preparing) return;
+
+      setIssue(null);
+      if (stage !== 'idle') resetFlow();
+      setBusy(source);
+
+      const outcome = source === 'camera' ? await pickFromCamera() : await pickFromLibrary();
+      setBusy(null);
+
+      await handleOutcome(outcome);
+    },
+    [handleOutcome, preparing, processing, resetFlow, stage],
+  );
+
+  useEffect(() => {
+    return subscribeImagePaste((outcome) => {
+      if (processing || preparing) return;
+      setIssue(null);
+      if (stage !== 'idle') resetFlow();
+      void handleOutcome(outcome);
+    });
+  }, [handleOutcome, preparing, processing, resetFlow, stage]);
 
   const removePhoto = async () => {
     if (processing) return;
@@ -355,6 +374,11 @@ export function NewBillScreen({ onExtracted }: NewBillScreenProps = {}) {
                 style={stackDropActions ? undefined : styles.dropAction}
               />
             </View>
+            {Platform.OS === 'web' ? (
+              <Text style={styles.pasteHint}>
+                Atau tekan Ctrl+V / Cmd+V untuk menempel gambar dari clipboard.
+              </Text>
+            ) : null}
           </View>
         </Card>
       )}
@@ -524,6 +548,12 @@ const styles = StyleSheet.create({
   },
   dropAction: {
     flex: 1,
+  },
+  pasteHint: {
+    fontSize: typography.tiny,
+    color: colors.textMuted,
+    textAlign: 'center',
+    marginTop: spacing.xs,
   },
   scanBar: {
     height: 6,

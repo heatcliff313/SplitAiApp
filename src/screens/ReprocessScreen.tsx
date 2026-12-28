@@ -1,5 +1,5 @@
-import { useState } from 'react';
-import { ActivityIndicator, Image, StyleSheet, Text, View } from 'react-native';
+import { useCallback, useEffect, useState } from 'react';
+import { ActivityIndicator, Image, Platform, StyleSheet, Text, View } from 'react-native';
 
 import { Badge } from '../components/Badge';
 import { Button } from '../components/Button';
@@ -27,7 +27,9 @@ import { extractReceiptForBill } from '../lib/receiptPipeline';
 import {
   pickFromCamera,
   pickFromLibrary,
+  subscribeImagePaste,
   type PhotoSource,
+  type PickOutcome,
 } from '../lib/receiptPicker';
 import { ensureAnonymousSession } from '../lib/supabase';
 import { colors, radii, spacing, typography } from '../theme';
@@ -57,6 +59,41 @@ export function ReprocessScreen({ route, navigation }: ReprocessScreenProps) {
   const processing = stage === 'uploading' || stage === 'reading';
   const loading = preparing || busy !== null || processing || saving;
 
+  const handleOutcome = useCallback(
+    async (outcome: PickOutcome) => {
+      if (outcome.status === 'cancelled') return;
+
+      if (outcome.status === 'permission-denied') {
+        setIssue({
+          title: outcome.source === 'camera' ? 'Izin kamera diperlukan' : 'Izin galeri diperlukan',
+          message:
+            outcome.source === 'camera'
+              ? 'Kamera tidak dapat dibuka tanpa izin. Pilih foto dari galeri.'
+              : 'Akses galeri ditolak. Aktifkan izin foto di pengaturan perangkat.',
+          retry: outcome.source === 'camera' ? 'gallery' : 'library',
+        });
+        return;
+      }
+
+      if (outcome.status === 'error') {
+        setIssue({
+          title: 'Foto tidak dapat dibuka',
+          message: outcome.message,
+          retry: outcome.source,
+        });
+        return;
+      }
+
+      setPreparing(true);
+      const prepared = await prepareReceiptPhoto(outcome.photo);
+      setPreparing(false);
+
+      if (photo) await discardPreparedPhoto(photo.uri);
+      setPhoto(prepared);
+    },
+    [photo],
+  );
+
   const pick = async (source: PhotoSource) => {
     if (loading) return;
 
@@ -69,36 +106,19 @@ export function ReprocessScreen({ route, navigation }: ReprocessScreenProps) {
     const outcome = source === 'camera' ? await pickFromCamera() : await pickFromLibrary();
     setBusy(null);
 
-    if (outcome.status === 'cancelled') return;
-
-    if (outcome.status === 'permission-denied') {
-      setIssue({
-        title: outcome.source === 'camera' ? 'Izin kamera diperlukan' : 'Izin galeri diperlukan',
-        message:
-          outcome.source === 'camera'
-            ? 'Kamera tidak dapat dibuka tanpa izin. Pilih foto dari galeri.'
-            : 'Akses galeri ditolak. Aktifkan izin foto di pengaturan perangkat.',
-        retry: outcome.source === 'camera' ? 'gallery' : 'library',
-      });
-      return;
-    }
-
-    if (outcome.status === 'error') {
-      setIssue({
-        title: 'Foto tidak dapat dibuka',
-        message: outcome.message,
-        retry: outcome.source,
-      });
-      return;
-    }
-
-    setPreparing(true);
-    const prepared = await prepareReceiptPhoto(outcome.photo);
-    setPreparing(false);
-
-    if (photo) await discardPreparedPhoto(photo.uri);
-    setPhoto(prepared);
+    await handleOutcome(outcome);
   };
+
+  useEffect(() => {
+    return subscribeImagePaste((outcome) => {
+      if (loading) return;
+      setIssue(null);
+      setStage('idle');
+      setResult(null);
+      setSaveError('');
+      void handleOutcome(outcome);
+    });
+  }, [handleOutcome, loading]);
 
   const removePhoto = async () => {
     if (processing || saving) return;
@@ -255,6 +275,11 @@ export function ReprocessScreen({ route, navigation }: ReprocessScreenProps) {
             disabled={loading}
             onPress={() => void pick('library')}
           />
+          {Platform.OS === 'web' ? (
+            <Text style={styles.pasteHint}>
+              Atau tekan Ctrl+V / Cmd+V untuk menempel gambar dari clipboard.
+            </Text>
+          ) : null}
         </Card>
       )}
 
@@ -395,6 +420,11 @@ const styles = StyleSheet.create({
     gap: spacing.sm,
   },
   buildTag: {
+    fontSize: typography.tiny,
+    color: colors.textMuted,
+    textAlign: 'center',
+  },
+  pasteHint: {
     fontSize: typography.tiny,
     color: colors.textMuted,
     textAlign: 'center',
