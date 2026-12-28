@@ -4,6 +4,15 @@ export type ShareCardParticipant = {
   name: string;
   total: number;
   items: Array<{ name: string; amount: number }>;
+  extraCharges?: number;
+  rounding?: number;
+};
+
+export type ShareCardBillBreakdown = {
+  subtotal: number;
+  discount: number;
+  serviceCharge: number;
+  tax: number;
 };
 
 export type ShareCardInput = {
@@ -16,6 +25,7 @@ export type ShareCardInput = {
   detailMode: ShareDetailMode;
   paymentNote?: string;
   shareUrl?: string | null;
+  billBreakdown?: ShareCardBillBreakdown;
 };
 
 export const isShareCardSupported = false;

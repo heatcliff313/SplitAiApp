@@ -270,7 +270,10 @@ export function SplitSummaryScreen({ route, navigation }: SplitSummaryScreenProp
         amount: share.amount,
       })),
       extraCharges:
-        participant.serviceCharge + participant.tax - participant.discount,
+        participant.serviceCharge +
+        participant.tax -
+        participant.discount +
+        participant.reconciliation,
       rounding: participant.rounding,
     })),
     mode: split.mode,
@@ -349,10 +352,19 @@ export function SplitSummaryScreen({ route, navigation }: SplitSummaryScreenProp
             name: share.itemName,
             amount: share.amount,
           })),
+          extraCharges:
+            p.serviceCharge + p.tax - p.discount + p.reconciliation,
+          rounding: p.rounding,
         })),
         detailMode,
         paymentNote,
         shareUrl: activeShareUrl,
+        billBreakdown: {
+          subtotal: split.subtotal,
+          discount: split.discount,
+          serviceCharge: split.serviceCharge,
+          tax: split.tax,
+        },
       });
 
       if (outcome.status === 'shared') {

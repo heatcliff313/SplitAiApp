@@ -5,6 +5,15 @@ export type ShareCardParticipant = {
   name: string;
   total: number;
   items: Array<{ name: string; amount: number }>;
+  extraCharges?: number;
+  rounding?: number;
+};
+
+export type ShareCardBillBreakdown = {
+  subtotal: number;
+  discount: number;
+  serviceCharge: number;
+  tax: number;
 };
 
 export type ShareCardInput = {
@@ -17,6 +26,7 @@ export type ShareCardInput = {
   detailMode: ShareDetailMode;
   paymentNote?: string;
   shareUrl?: string | null;
+  billBreakdown?: ShareCardBillBreakdown;
 };
 
 export const isShareCardSupported = true;
@@ -58,15 +68,48 @@ function truncateText(
   return `${value}…`;
 }
 
+function formatSignedIDR(value: number): string {
+  const sign = value >= 0 ? '+' : '-';
+  return `${sign}${formatIDR(Math.abs(value))}`;
+}
+
+function buildBreakdownStrip(breakdown?: ShareCardBillBreakdown): string | null {
+  if (!breakdown) return null;
+  const parts: string[] = [`Subtotal ${formatIDR(breakdown.subtotal)}`];
+  if (breakdown.discount > 0) parts.push(`Diskon -${formatIDR(breakdown.discount)}`);
+  if (breakdown.serviceCharge > 0) parts.push(`Layanan ${formatIDR(breakdown.serviceCharge)}`);
+  if (breakdown.tax > 0) parts.push(`Pajak ${formatIDR(breakdown.tax)}`);
+  return parts.join('  ·  ');
+}
+
 function renderCardToBlob(input: ShareCardInput): Promise<Blob> {
   const canvas = document.createElement('canvas');
   const width = 720;
   const isLengkap = input.detailMode === 'lengkap';
   const cardTop = 236;
-  const rowHeight = (participant: ShareCardParticipant) =>
-    42 + (isLengkap ? participant.items.length * 26 + 14 : 0) + 26;
+  const headerBlockH = isLengkap ? 82 : 104;
+  const breakdownText = buildBreakdownStrip(input.billBreakdown);
+  const breakdownStripH = breakdownText ? 52 : 0;
+
+  const extraRowCount = (participant: ShareCardParticipant) => {
+    if (!isLengkap) return 0;
+    let count = participant.items.length;
+    if (typeof participant.extraCharges === 'number' && participant.extraCharges !== 0) {
+      count += 1;
+    }
+    if (typeof participant.rounding === 'number' && participant.rounding !== 0) {
+      count += 1;
+    }
+    return count;
+  };
+
+  const rowHeight = (participant: ShareCardParticipant) => {
+    const subRows = extraRowCount(participant);
+    return 42 + (subRows > 0 ? subRows * 26 + 14 : 0) + 26;
+  };
+
   const rowsHeight = input.participants.reduce((sum, p) => sum + rowHeight(p), 0);
-  const cardH = 82 + Math.max(rowsHeight, 48) + 12;
+  const cardH = headerBlockH + Math.max(rowsHeight, 48) + breakdownStripH + 12;
   const hasPayment = Boolean(input.paymentNote?.trim());
   const paymentY = cardTop + cardH + (hasPayment ? 22 : 0);
   const paymentH = hasPayment ? 86 : 0;
@@ -146,8 +189,12 @@ function renderCardToBlob(input: ShareCardInput): Promise<Blob> {
   ctx.fillStyle = '#64748B';
   ctx.font = '700 16px system-ui, -apple-system, sans-serif';
   ctx.fillText('RINCIAN PER PESERTA', 68, cardTop + 42);
+  if (!isLengkap) {
+    ctx.font = '500 15px system-ui, -apple-system, sans-serif';
+    ctx.fillText('Sudah termasuk diskon, layanan & pajak', 68, cardTop + 68);
+  }
 
-  let y = cardTop + 82;
+  let y = cardTop + headerBlockH;
   input.participants.forEach((participant, index) => {
     if (index > 0) {
       ctx.strokeStyle = '#E2E8F0';
@@ -178,7 +225,8 @@ function renderCardToBlob(input: ShareCardInput): Promise<Blob> {
     ctx.textAlign = 'left';
 
     y += 42;
-    if (isLengkap) {
+    const subRows = extraRowCount(participant);
+    if (isLengkap && subRows > 0) {
       ctx.font = '500 17px system-ui, -apple-system, sans-serif';
       for (const item of participant.items) {
         ctx.fillStyle = '#64748B';
@@ -188,10 +236,42 @@ function renderCardToBlob(input: ShareCardInput): Promise<Blob> {
         ctx.textAlign = 'left';
         y += 26;
       }
+      if (typeof participant.extraCharges === 'number' && participant.extraCharges !== 0) {
+        ctx.fillStyle = '#64748B';
+        ctx.fillText('• Diskon, layanan & pajak', 130, y);
+        ctx.textAlign = 'right';
+        ctx.fillText(formatSignedIDR(participant.extraCharges), 652, y);
+        ctx.textAlign = 'left';
+        y += 26;
+      }
+      if (typeof participant.rounding === 'number' && participant.rounding !== 0) {
+        ctx.fillStyle = '#059669';
+        ctx.fillText('• Pembulatan', 130, y);
+        ctx.textAlign = 'right';
+        ctx.fillText(formatSignedIDR(participant.rounding), 652, y);
+        ctx.textAlign = 'left';
+        y += 26;
+      }
       y += 14;
     }
     y += 26;
   });
+
+  if (breakdownText) {
+    const stripLineY = cardTop + cardH - breakdownStripH + 2;
+    ctx.strokeStyle = '#E2E8F0';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.moveTo(68, stripLineY);
+    ctx.lineTo(652, stripLineY);
+    ctx.stroke();
+
+    ctx.fillStyle = '#64748B';
+    ctx.font = '500 14px system-ui, -apple-system, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText(truncateText(ctx, breakdownText, 590), width / 2, stripLineY + 28);
+    ctx.textAlign = 'left';
+  }
 
   if (hasPayment && input.paymentNote) {
     drawRoundedRect(ctx, 36, paymentY, 648, paymentH, 22);

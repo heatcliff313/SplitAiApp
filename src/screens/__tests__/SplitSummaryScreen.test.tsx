@@ -221,6 +221,20 @@ describe('SplitSummaryScreen', () => {
           title: 'Warung',
           computedTotal: 105000,
           detailMode: 'ringkas',
+          billBreakdown: {
+            subtotal: 100000,
+            discount: 10000,
+            serviceCharge: 5000,
+            tax: 10000,
+          },
+          participants: expect.arrayContaining([
+            expect.objectContaining({
+              name: 'Andi',
+              total: 78750,
+              extraCharges: 3750,
+              rounding: 0,
+            }),
+          ]),
         }),
       );
     });
