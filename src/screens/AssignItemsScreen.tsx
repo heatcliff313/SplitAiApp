@@ -576,7 +576,10 @@ export function AssignItemsScreen({ route, navigation }: AssignItemsScreenProps)
                     accessibilityRole="button"
                     accessibilityLabel={`Bagi rata semua item ${item.name}`}
                     onPress={() => assignAllToItem(item)}
-                    style={styles.itemAction}
+                    style={({ pressed }) => [
+                      styles.itemAction,
+                      pressed ? styles.itemActionPressed : null,
+                    ]}
                   >
                     <Ionicons name="people-outline" size={14} color={colors.accentPressed} />
                     <Text style={styles.itemActionText}>Bagi Rata Semua</Text>
@@ -585,7 +588,10 @@ export function AssignItemsScreen({ route, navigation }: AssignItemsScreenProps)
                     accessibilityRole="button"
                     accessibilityLabel={`Edit item ${item.name}`}
                     onPress={() => navigation.navigate('EditItems', { billId })}
-                    style={styles.iconAction}
+                    style={({ pressed }) => [
+                      styles.iconAction,
+                      pressed ? styles.itemActionPressed : null,
+                    ]}
                   >
                     <Ionicons name="create-outline" size={16} color={colors.textMuted} />
                   </Pressable>
@@ -955,8 +961,16 @@ const styles = StyleSheet.create({
   itemAction: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 4,
-    paddingVertical: spacing.xs,
+    gap: 6,
+    paddingHorizontal: spacing.md,
+    paddingVertical: 6,
+    borderRadius: radii.pill,
+    backgroundColor: colors.accentSoft,
+    borderWidth: 1,
+    borderColor: '#A7F3D0',
+  },
+  itemActionPressed: {
+    opacity: 0.72,
   },
   itemActionText: {
     fontSize: typography.tiny,
@@ -964,7 +978,14 @@ const styles = StyleSheet.create({
     color: colors.accentPressed,
   },
   iconAction: {
-    padding: spacing.xs,
+    width: 32,
+    height: 32,
+    borderRadius: radii.pill,
+    backgroundColor: colors.surfaceMuted,
+    borderWidth: 1,
+    borderColor: colors.border,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   progressInfo: {
     flexDirection: 'row',
