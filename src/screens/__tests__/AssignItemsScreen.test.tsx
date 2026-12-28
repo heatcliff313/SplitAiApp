@@ -7,7 +7,7 @@ import {
   updateBillStatus,
   type BillDetail,
 } from '../../lib/bills';
-import { getParticipants } from '../../lib/participants';
+import { getParticipants, syncParticipants } from '../../lib/participants';
 import { getItemAssignments, syncItemAssignments } from '../../lib/assignments';
 import {
   clearAssignmentDraft,
@@ -22,6 +22,7 @@ jest.mock('../../lib/bills', () => ({
 
 jest.mock('../../lib/participants', () => ({
   getParticipants: jest.fn(),
+  syncParticipants: jest.fn(),
 }));
 
 jest.mock('../../lib/assignments', () => ({
@@ -38,6 +39,7 @@ jest.mock('../../lib/assignmentDrafts', () => ({
 const getDetailMock = getBillDetail as jest.MockedFunction<typeof getBillDetail>;
 const updateStatusMock = updateBillStatus as jest.MockedFunction<typeof updateBillStatus>;
 const getParticipantsMock = getParticipants as jest.MockedFunction<typeof getParticipants>;
+const syncParticipantsMock = syncParticipants as jest.MockedFunction<typeof syncParticipants>;
 const getAssignmentsMock = getItemAssignments as jest.MockedFunction<typeof getItemAssignments>;
 const syncMock = syncItemAssignments as jest.MockedFunction<typeof syncItemAssignments>;
 const getDraftMock = getAssignmentDraft as jest.MockedFunction<typeof getAssignmentDraft>;
@@ -113,6 +115,10 @@ beforeEach(() => {
   getDetailMock.mockResolvedValue(detail);
   updateStatusMock.mockResolvedValue();
   getParticipantsMock.mockResolvedValue(participants);
+  syncParticipantsMock.mockResolvedValue([
+    ...participants,
+    { id: 'p3', billId: 'bill-1', name: 'Sari', position: 2 },
+  ]);
   getAssignmentsMock.mockResolvedValue({ 'item-1': ['p1'], 'item-2': [] });
   syncMock.mockResolvedValue(2);
   getDraftMock.mockResolvedValue(null);
@@ -125,7 +131,7 @@ describe('AssignItemsScreen', () => {
     await renderScreen();
 
     expect(await screen.findByText('Nasi Goreng')).toBeOnTheScreen();
-    expect(screen.getByText('1 item belum ditugaskan')).toBeOnTheScreen();
+    expect(screen.getByText('1/2 terbagi')).toBeOnTheScreen();
     expect(screen.getAllByText('Rp 50.000').length).toBeGreaterThan(0);
     expect(screen.getByText('1 dari 2 item sudah terbagi')).toBeOnTheScreen();
     expect(screen.getByLabelText('Quick assign Andi')).toBeOnTheScreen();
@@ -135,12 +141,12 @@ describe('AssignItemsScreen', () => {
     await renderScreen();
     expect(await screen.findByText('Nasi Goreng')).toBeOnTheScreen();
 
-    await fireEvent.press(screen.getByText('Belum ditugaskan (1)'));
+    await fireEvent.press(screen.getByText('Belum (1)'));
 
     expect(screen.queryByText('Nasi Goreng')).toBeNull();
     expect(screen.getByText('Es Teh')).toBeOnTheScreen();
 
-    await fireEvent.press(screen.getByText('Semua item'));
+    await fireEvent.press(screen.getByText('Semua (2)'));
 
     expect(screen.getByText('Nasi Goreng')).toBeOnTheScreen();
     expect(screen.getByText('Es Teh')).toBeOnTheScreen();
@@ -150,7 +156,7 @@ describe('AssignItemsScreen', () => {
     await renderScreen();
     expect(await screen.findByText('Nasi Goreng')).toBeOnTheScreen();
 
-    await fireEvent.press(screen.getByText('Lengkapi berikutnya'));
+    await fireEvent.press(screen.getByRole('button', { name: 'Lengkapi berikutnya' }));
 
     expect(await screen.findByText('Simpan item')).toBeOnTheScreen();
     expect(screen.getAllByText('Es Teh').length).toBeGreaterThan(0);
@@ -173,7 +179,7 @@ describe('AssignItemsScreen', () => {
     });
 
     await renderScreen();
-    expect(await screen.findByText('Semua item sudah ditugaskan')).toBeOnTheScreen();
+    expect(await screen.findByText('Siap hitung')).toBeOnTheScreen();
 
     const calculate = screen.getByRole('button', {
       name: 'Simpan & Hitung Ringkasan',
@@ -248,6 +254,24 @@ describe('AssignItemsScreen', () => {
 
     expect(await screen.findByText('Belum tersinkron')).toBeOnTheScreen();
     expect(screen.getAllByText('Rp 10.000').length).toBeGreaterThan(0);
+  });
+
+  it('menambah peserta langsung lewat modal inline', async () => {
+    await renderScreen();
+    expect(await screen.findByText('Nasi Goreng')).toBeOnTheScreen();
+
+    await fireEvent.press(screen.getByRole('button', { name: 'Tambah peserta' }));
+    await fireEvent.changeText(screen.getByLabelText('Nama peserta baru'), 'Sari');
+    await fireEvent.press(screen.getByRole('button', { name: 'Simpan peserta' }));
+
+    await waitFor(() => {
+      expect(syncParticipantsMock).toHaveBeenCalledWith('bill-1', [
+        { id: 'p1', name: 'Andi' },
+        { id: 'p2', name: 'Budi' },
+        { name: 'Sari' },
+      ]);
+    });
+    expect(await screen.findByLabelText('Quick assign Sari')).toBeOnTheScreen();
   });
 
   it('menonaktifkan penyimpanan bila belum ada peserta', async () => {

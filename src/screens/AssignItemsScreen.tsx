@@ -6,6 +6,7 @@ import {
   ScrollView,
   StyleSheet,
   Text,
+  TextInput,
   useWindowDimensions,
   Vibration,
   View,
@@ -20,6 +21,7 @@ import { Screen, CONTENT_MAX_WIDTH } from '../components/Screen';
 import { SectionTitle } from '../components/SectionTitle';
 import { Avatar } from '../components/ui/Avatar';
 import { Money } from '../components/ui/Money';
+import { SegmentedControl } from '../components/ui/SegmentedControl';
 import { Stepper } from '../components/ui/Stepper';
 import { StickyActionBar } from '../components/ui/StickyActionBar';
 import {
@@ -40,7 +42,7 @@ import {
 import { describeError, errorTitle, getErrorMessage, isNetworkError } from '../lib/errors';
 import { formatIDR } from '../lib/format';
 import { animateNextLayout } from '../lib/layout';
-import { getParticipants } from '../lib/participants';
+import { getParticipants, syncParticipants } from '../lib/participants';
 import type { BillItem, Participant } from '../lib/types';
 import { colors, radii, shadows, spacing, typography } from '../theme';
 
@@ -58,7 +60,6 @@ export function AssignItemsScreen({ route, navigation }: AssignItemsScreenProps)
   const { billId } = route.params;
   const { width } = useWindowDimensions();
   const compact = width < 380;
-  const stackFilter = width < 480;
   const [view, setView] = useState<'loading' | 'ready' | 'error'>('loading');
   const [detail, setDetail] = useState<BillDetail | null>(null);
   const [participants, setParticipants] = useState<Participant[]>([]);
@@ -75,6 +76,10 @@ export function AssignItemsScreen({ route, navigation }: AssignItemsScreenProps)
   const [saveDetail, setSaveDetail] = useState('');
   const [saveHeading, setSaveHeading] = useState('Penugasan gagal disimpan');
   const [queued, setQueued] = useState(false);
+  const [addPersonVisible, setAddPersonVisible] = useState(false);
+  const [newPersonInput, setNewPersonInput] = useState('');
+  const [addingPerson, setAddingPerson] = useState(false);
+  const [addPersonError, setAddPersonError] = useState('');
 
   const load = useCallback(async () => {
     setView('loading');
@@ -189,6 +194,62 @@ export function AssignItemsScreen({ route, navigation }: AssignItemsScreenProps)
     if (unassignedItems.length > 0) openPicker(unassignedItems[0]);
   };
 
+  const openAddParticipant = () => {
+    setAddPersonError('');
+    setAddPersonVisible(true);
+  };
+
+  const closeAddParticipant = () => {
+    if (addingPerson) return;
+    setAddPersonVisible(false);
+    setAddPersonError('');
+  };
+
+  const handleAddParticipants = async () => {
+    if (addingPerson) return;
+    const candidates = newPersonInput
+      .split(/[,;\n]+/)
+      .map((value) => value.trim().slice(0, 40))
+      .filter(Boolean);
+
+    if (candidates.length === 0) {
+      setAddPersonError('Tulis minimal satu nama peserta.');
+      return;
+    }
+
+    const seen = new Set(participants.map((p) => p.name.trim().toLocaleLowerCase('id-ID')));
+    const additions: Array<{ name: string }> = [];
+    for (const name of candidates) {
+      const key = name.toLocaleLowerCase('id-ID');
+      if (seen.has(key)) continue;
+      if (participants.length + additions.length >= 20) break;
+      seen.add(key);
+      additions.push({ name });
+    }
+
+    if (additions.length === 0) {
+      setAddPersonError('Nama sudah ada di daftar atau batas 20 peserta tercapai.');
+      return;
+    }
+
+    setAddingPerson(true);
+    setAddPersonError('');
+    try {
+      const updated = await syncParticipants(billId, [
+        ...participants.map((p) => ({ id: p.id, name: p.name })),
+        ...additions,
+      ]);
+      setParticipants(updated);
+      setNewPersonInput('');
+      setAddPersonVisible(false);
+      animateNextLayout();
+    } catch (error) {
+      setAddPersonError(getErrorMessage(error));
+    } finally {
+      setAddingPerson(false);
+    }
+  };
+
   const handleSaveAndCalculate = async () => {
     if (!detail || saving) return;
     if (participants.length < 2) {
@@ -297,45 +358,61 @@ export function AssignItemsScreen({ route, navigation }: AssignItemsScreenProps)
               showsHorizontalScrollIndicator={false}
               contentContainerStyle={styles.quickPeople}
             >
+              {participants.map((participant) => {
+                const active = participant.id === quickAssignId;
+                return (
+                  <Pressable
+                    key={participant.id}
+                    accessibilityRole="button"
+                    accessibilityState={{ selected: active }}
+                    accessibilityLabel={`Quick assign ${participant.name}`}
+                    onPress={() =>
+                      setQuickAssignId((current) =>
+                        current === participant.id ? null : participant.id,
+                      )
+                    }
+                    style={styles.quickPerson}
+                  >
+                    <View
+                      style={[
+                        styles.quickAvatarRing,
+                        active ? styles.quickAvatarActive : null,
+                      ]}
+                    >
+                      <Avatar name={participant.name} size={36} />
+                    </View>
+                    <Text
+                      numberOfLines={1}
+                      style={[
+                        styles.quickPersonName,
+                        active ? styles.quickPersonActive : null,
+                      ]}
+                    >
+                      {participant.name}
+                    </Text>
+                  </Pressable>
+                );
+              })}
+
+              {participants.length < 20 ? (
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel="Tambah peserta"
+                  onPress={openAddParticipant}
+                  style={styles.quickPerson}
+                >
+                  <View style={styles.addAvatarCircle}>
+                    <Ionicons name="add" size={20} color={colors.accentPressed} />
+                  </View>
+                  <Text numberOfLines={1} style={styles.addPersonLabel}>
+                    Tambah
+                  </Text>
+                </Pressable>
+              ) : null}
+
               {participants.length === 0 ? (
                 <Text style={styles.helper}>Belum ada peserta.</Text>
-              ) : (
-                participants.map((participant) => {
-                  const active = participant.id === quickAssignId;
-                  return (
-                    <Pressable
-                      key={participant.id}
-                      accessibilityRole="button"
-                      accessibilityState={{ selected: active }}
-                      accessibilityLabel={`Quick assign ${participant.name}`}
-                      onPress={() =>
-                        setQuickAssignId((current) =>
-                          current === participant.id ? null : participant.id,
-                        )
-                      }
-                      style={styles.quickPerson}
-                    >
-                      <View
-                        style={[
-                          styles.quickAvatarRing,
-                          active ? styles.quickAvatarActive : null,
-                        ]}
-                      >
-                        <Avatar name={participant.name} size={36} />
-                      </View>
-                      <Text
-                        numberOfLines={1}
-                        style={[
-                          styles.quickPersonName,
-                          active ? styles.quickPersonActive : null,
-                        ]}
-                      >
-                        {participant.name}
-                      </Text>
-                    </Pressable>
-                  );
-                })
-              )}
+              ) : null}
             </ScrollView>
           </View>
         </View>
@@ -375,41 +452,59 @@ export function AssignItemsScreen({ route, navigation }: AssignItemsScreenProps)
       ) : null}
 
       {participants.length === 0 ? (
-        <Notice
-          tone="warning"
-          title="Belum ada peserta"
-          message="Tambahkan peserta di layar Peserta sebelum membagikan item."
-        />
+        <Card>
+          <Notice
+            tone="warning"
+            title="Belum ada peserta"
+            message="Tambahkan peserta langsung di sini sebelum membagikan item."
+          />
+          <Button
+            label="+ Tambah peserta"
+            variant="secondary"
+            onPress={openAddParticipant}
+          />
+        </Card>
       ) : null}
 
-      <Card title="Status penugasan">
-        <View style={styles.statusRow}>
+      <Card style={styles.statusCard}>
+        <View style={styles.statusTopRow}>
+          <Text style={styles.statusProgressLabel}>
+            {assignedCount}/{detail.items.length} terbagi
+          </Text>
           {unassignedCount > 0 ? (
-            <Badge label={`${unassignedCount} item belum ditugaskan`} tone="warning" />
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Lengkapi berikutnya"
+              onPress={openNextUnassigned}
+              style={styles.nextPill}
+            >
+              <Text style={styles.nextPillText}>Lengkapi →</Text>
+            </Pressable>
           ) : (
-            <Badge label="Semua item sudah ditugaskan" tone="success" />
+            <Badge label="Siap hitung" tone="success" />
           )}
-          <Text style={styles.helper}>{detail.items.length} item total</Text>
         </View>
-        <View style={[styles.filterRow, stackFilter ? styles.filterRowStack : null]}>
-          <Button
-            label="Semua item"
-            variant={filter === 'all' ? 'primary' : 'secondary'}
-            onPress={() => setFilter('all')}
-            style={stackFilter ? undefined : styles.filterButton}
-          />
-          <Button
-            label={`Belum ditugaskan (${unassignedCount})`}
-            variant={filter === 'unassigned' ? 'primary' : 'secondary'}
-            onPress={() => setFilter('unassigned')}
-            style={stackFilter ? undefined : styles.filterButton}
+        <View style={styles.progressTrack}>
+          <View
+            style={[
+              styles.progressFill,
+              {
+                width: `${
+                  detail.items.length > 0
+                    ? Math.round((assignedCount / detail.items.length) * 100)
+                    : 0
+                }%`,
+              },
+            ]}
           />
         </View>
-        <Button
-          label="Lengkapi berikutnya"
-          variant="secondary"
-          disabled={unassignedCount === 0}
-          onPress={openNextUnassigned}
+        <SegmentedControl
+          options={[
+            { label: `Semua (${detail.items.length})`, value: 'all' },
+            { label: `Belum (${unassignedCount})`, value: 'unassigned' },
+          ]}
+          value={filter}
+          onChange={(value) => setFilter(value as 'all' | 'unassigned')}
         />
       </Card>
 
@@ -611,6 +706,57 @@ export function AssignItemsScreen({ route, navigation }: AssignItemsScreenProps)
           </View>
         </View>
       </Modal>
+      <Modal
+        visible={addPersonVisible}
+        transparent
+        animationType="fade"
+        onRequestClose={closeAddParticipant}
+      >
+        <View style={styles.modalCenterRoot}>
+          <Pressable
+            style={styles.backdrop}
+            accessibilityLabel="Tutup tambah peserta"
+            onPress={closeAddParticipant}
+          />
+          <View style={styles.modalCard}>
+            <Text style={styles.sheetTitle}>Tambah peserta</Text>
+            <Text style={styles.sheetMeta}>
+              Tulis satu nama atau pisahkan beberapa nama dengan koma.
+            </Text>
+            <TextInput
+              value={newPersonInput}
+              onChangeText={(value) => {
+                setNewPersonInput(value);
+                if (addPersonError) setAddPersonError('');
+              }}
+              onSubmitEditing={() => void handleAddParticipants()}
+              placeholder="mis. Andi, Budi, Sari"
+              placeholderTextColor={colors.textMuted}
+              maxLength={200}
+              style={styles.modalInput}
+              accessibilityLabel="Nama peserta baru"
+            />
+            {addPersonError ? (
+              <Notice tone="error" title="Periksa nama" message={addPersonError} />
+            ) : null}
+            <View style={styles.sheetActions}>
+              <Button
+                label="Batal"
+                variant="secondary"
+                disabled={addingPerson}
+                onPress={closeAddParticipant}
+                style={styles.sheetActionButton}
+              />
+              <Button
+                label="Simpan peserta"
+                loading={addingPerson}
+                onPress={() => void handleAddParticipants()}
+                style={styles.sheetActionButton}
+              />
+            </View>
+          </View>
+        </View>
+      </Modal>
     </Screen>
   );
 }
@@ -687,21 +833,62 @@ const styles = StyleSheet.create({
     color: colors.accentPressed,
     fontWeight: '800',
   },
-  statusRow: {
+  addAvatarCircle: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    borderWidth: 1.5,
+    borderStyle: 'dashed',
+    borderColor: colors.accent,
+    backgroundColor: colors.accentSoft,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  addPersonLabel: {
+    maxWidth: 56,
+    fontSize: 10,
+    color: colors.accentPressed,
+    fontWeight: '700',
+  },
+  statusCard: {
+    padding: spacing.lg,
+    gap: spacing.sm,
+  },
+  statusTopRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     gap: spacing.sm,
   },
-  filterRow: {
-    flexDirection: 'row',
-    gap: spacing.sm,
+  statusProgressLabel: {
+    fontSize: typography.small,
+    fontWeight: '800',
+    color: colors.text,
+    fontVariant: ['tabular-nums'],
   },
-  filterRowStack: {
-    flexDirection: 'column',
+  nextPill: {
+    paddingHorizontal: spacing.md,
+    paddingVertical: 5,
+    borderRadius: radii.pill,
+    backgroundColor: colors.accentSoft,
+    borderWidth: 1,
+    borderColor: '#A7F3D0',
   },
-  filterButton: {
-    flex: 1,
+  nextPillText: {
+    fontSize: typography.tiny,
+    fontWeight: '800',
+    color: colors.accentPressed,
+  },
+  progressTrack: {
+    height: 6,
+    borderRadius: 3,
+    backgroundColor: colors.surfaceMuted,
+    overflow: 'hidden',
+  },
+  progressFill: {
+    height: '100%',
+    borderRadius: 3,
+    backgroundColor: colors.accent,
   },
   itemCard: {
     ...shadows.card,
@@ -799,6 +986,34 @@ const styles = StyleSheet.create({
   modalRoot: {
     flex: 1,
     justifyContent: 'flex-end',
+  },
+  modalCenterRoot: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    padding: spacing.lg,
+  },
+  modalCard: {
+    ...shadows.nav,
+    width: '100%',
+    maxWidth: 420,
+    backgroundColor: colors.surface,
+    borderRadius: radii.xl,
+    borderWidth: 1,
+    borderColor: colors.border,
+    padding: spacing.lg,
+    gap: spacing.md,
+  },
+  modalInput: {
+    minWidth: 0,
+    minHeight: 48,
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: radii.md,
+    backgroundColor: colors.surface,
+    paddingHorizontal: spacing.md,
+    fontSize: typography.body,
+    color: colors.text,
   },
   backdrop: {
     position: 'absolute',
