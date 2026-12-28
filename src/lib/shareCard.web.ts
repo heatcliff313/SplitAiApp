@@ -84,6 +84,7 @@ function buildBreakdownStrip(breakdown?: ShareCardBillBreakdown): string | null 
 
 function renderCardToBlob(input: ShareCardInput): Promise<Blob> {
   const canvas = document.createElement('canvas');
+  const SCALE = 2;
   const width = 720;
   const isLengkap = input.detailMode === 'lengkap';
   const cardTop = 236;
@@ -117,13 +118,14 @@ function renderCardToBlob(input: ShareCardInput): Promise<Blob> {
   const footerSpace = hasLink ? 56 : 42;
   const height = paymentY + paymentH + footerSpace;
 
-  canvas.width = width;
-  canvas.height = height;
+  canvas.width = width * SCALE;
+  canvas.height = height * SCALE;
 
   const ctx = canvas.getContext('2d');
   if (!ctx) {
     return Promise.reject(new Error('Canvas tidak tersedia di browser ini.'));
   }
+  ctx.scale(SCALE, SCALE);
 
   ctx.fillStyle = '#F8FAFC';
   ctx.fillRect(0, 0, width, height);
@@ -294,7 +296,7 @@ function renderCardToBlob(input: ShareCardInput): Promise<Blob> {
   ctx.textAlign = 'center';
   ctx.fillText(
     hasLink && input.shareUrl
-      ? `Cek rincian: ${truncateText(ctx, input.shareUrl.replace(/^https?:\/\//, ''), 64)}`
+      ? `Cek rincian: ${truncateText(ctx, input.shareUrl.replace(/^https?:\/\//, ''), 560)}`
       : 'Dibagi dengan PatunganAI',
     width / 2,
     height - 20,
