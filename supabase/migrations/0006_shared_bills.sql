@@ -56,7 +56,7 @@ create or replace function public.configure_bill_share(
 returns jsonb
 language plpgsql
 security invoker
-set search_path = public
+set search_path = public, extensions
 as $$
 declare
   v_bill public.bills%rowtype;
