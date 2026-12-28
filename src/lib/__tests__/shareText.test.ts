@@ -50,4 +50,25 @@ describe('buildShareText', () => {
     const text = buildShareText({ ...base, paymentNote: 'BCA 123456789 a.n. Andi' });
     expect(text).toContain('Transfer ke: BCA 123456789 a.n. Andi');
   });
+
+  it('menyusun mode lengkap beserta item dan link sharing', () => {
+    const text = buildShareText({
+      ...base,
+      detailMode: 'lengkap',
+      shareUrl: 'https://split-dev.krusiawan.my.id/s/8f3a9c12e4b07d21',
+      participants: [
+        {
+          name: 'Andi',
+          total: 78750,
+          items: [{ name: 'Nasi', amount: 75000 }],
+          extraCharges: 3750,
+          rounding: 0,
+        },
+      ],
+    });
+
+    expect(text).toContain('  - Nasi (Rp 75.000)');
+    expect(text).toContain('  - Diskon/layanan/pajak: +Rp 3.750');
+    expect(text).toContain('Cek rincian: https://split-dev.krusiawan.my.id/s/8f3a9c12e4b07d21');
+  });
 });

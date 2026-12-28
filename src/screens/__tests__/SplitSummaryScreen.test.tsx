@@ -12,6 +12,8 @@ import { getSettings } from '../../lib/settings';
 import { getParticipants } from '../../lib/participants';
 import { getItemAssignments } from '../../lib/assignments';
 import { copyShareText, shareShareText } from '../../lib/shareActions';
+import { exportShareCardPng } from '../../lib/shareCard';
+import { getBillShareConfig } from '../../lib/sharedBills';
 
 jest.mock('../../lib/bills', () => ({
   getBillDetail: jest.fn(),
@@ -36,6 +38,16 @@ jest.mock('../../lib/shareActions', () => ({
   shareShareText: jest.fn(),
 }));
 
+jest.mock('../../lib/shareCard', () => ({
+  isShareCardSupported: true,
+  exportShareCardPng: jest.fn(),
+}));
+
+jest.mock('../../lib/sharedBills', () => ({
+  getBillShareConfig: jest.fn(),
+  buildSharedBillUrl: (token: string) => `https://split-dev.krusiawan.my.id/s/${token}`,
+}));
+
 const getDetailMock = getBillDetail as jest.MockedFunction<typeof getBillDetail>;
 const updateModeMock = updateRoundingPreference as jest.MockedFunction<
   typeof updateRoundingPreference
@@ -46,6 +58,8 @@ const getParticipantsMock = getParticipants as jest.MockedFunction<typeof getPar
 const getAssignmentsMock = getItemAssignments as jest.MockedFunction<typeof getItemAssignments>;
 const copyMock = copyShareText as jest.MockedFunction<typeof copyShareText>;
 const shareMock = shareShareText as jest.MockedFunction<typeof shareShareText>;
+const exportCardMock = exportShareCardPng as jest.MockedFunction<typeof exportShareCardPng>;
+const getShareConfigMock = getBillShareConfig as jest.MockedFunction<typeof getBillShareConfig>;
 
 const detail: BillDetail = {
   bill: {
@@ -124,6 +138,14 @@ beforeEach(() => {
   });
   copyMock.mockResolvedValue(true);
   shareMock.mockResolvedValue({ status: 'shared' });
+  exportCardMock.mockResolvedValue({ status: 'downloaded' });
+  getShareConfigMock.mockResolvedValue({
+    shareToken: '8f3a9c12e4b07d21',
+    shareEnabled: true,
+    shareLocked: false,
+    shareAllowAddItems: false,
+    shareExpiresAt: '2027-01-04T00:00:00Z',
+  });
   getAssignmentsMock.mockResolvedValue({
     'item-1': ['p1'],
     'item-2': ['p2'],
@@ -141,30 +163,68 @@ describe('SplitSummaryScreen', () => {
     expect(screen.getAllByText('Rp 105.000').length).toBeGreaterThan(0);
   });
 
-  it('menampilkan pratinjau teks rekap', async () => {
+  it('membuka pratinjau teks rekap saat ditekan (default tertutup)', async () => {
     await renderScreen();
     expect(await screen.findByText('Andi')).toBeOnTheScreen();
+    expect(screen.queryByTestId('share-text')).toBeNull();
+
+    await fireEvent.press(screen.getByText('Pratinjau pesan WhatsApp'));
 
     expect(screen.getByTestId('share-text')).toHaveTextContent(
       /Rekap tagihan — Warung/,
     );
     expect(screen.getByTestId('share-text')).toHaveTextContent(/Andi: Rp 78\.750/);
     expect(screen.getByTestId('share-text')).toHaveTextContent(
+      /Cek rincian: https:\/\/split-dev\.krusiawan\.my\.id\/s\/8f3a9c12e4b07d21/,
+    );
+    expect(screen.getByTestId('share-text')).toHaveTextContent(
       /Dibagi dengan PatunganAI\./,
     );
   });
 
-  it('menyalin teks rekap dan membagikannya', async () => {
+  it('beralih ke format Lengkap di pratinjau teks', async () => {
     await renderScreen();
     expect(await screen.findByText('Andi')).toBeOnTheScreen();
 
-    await fireEvent.press(screen.getByText('Salin Ringkasan untuk WhatsApp'));
-    expect(await screen.findByText('Tersalin')).toBeOnTheScreen();
+    await fireEvent.press(screen.getByText('Lengkap'));
+    await fireEvent.press(screen.getByText('Pratinjau pesan WhatsApp'));
+
+    expect(screen.getByTestId('share-text')).toHaveTextContent(/Nasi \(Rp 75\.000\)/);
+  });
+
+  it('menyalin teks rekap, menampilkan Tersalin, dan membuka menu bagikan', async () => {
+    await renderScreen();
+    expect(await screen.findByText('Andi')).toBeOnTheScreen();
+
+    await fireEvent.press(screen.getByRole('button', { name: 'Salin WA' }));
+    expect(await screen.findByText('Tersalin ✓')).toBeOnTheScreen();
     expect(copyMock).toHaveBeenCalledWith(expect.stringContaining('Rekap tagihan'));
 
-    await fireEvent.press(screen.getByText('Bagikan'));
+    await fireEvent.press(screen.getByRole('button', { name: 'Bagikan' }));
+    await fireEvent.press(await screen.findByRole('button', { name: 'Kirim teks rekap' }));
     expect(await screen.findByText('Siap dibagikan')).toBeOnTheScreen();
     expect(shareMock).toHaveBeenCalledWith(expect.stringContaining('Rekap tagihan'));
+  });
+
+  it('mengekspor kartu gambar PNG dari menu bagikan', async () => {
+    await renderScreen();
+    expect(await screen.findByText('Andi')).toBeOnTheScreen();
+
+    await fireEvent.press(screen.getByRole('button', { name: 'Bagikan' }));
+    await fireEvent.press(
+      await screen.findByRole('button', { name: 'Simpan kartu gambar PNG' }),
+    );
+
+    await waitFor(() => {
+      expect(exportCardMock).toHaveBeenCalledWith(
+        expect.objectContaining({
+          title: 'Warung',
+          computedTotal: 105000,
+          detailMode: 'ringkas',
+        }),
+      );
+    });
+    expect(await screen.findByText('Gambar diunduh')).toBeOnTheScreen();
   });
 
   it('menyalin sebagai cadangan saat berbagi gagal', async () => {
@@ -172,7 +232,8 @@ describe('SplitSummaryScreen', () => {
     await renderScreen();
     expect(await screen.findByText('Andi')).toBeOnTheScreen();
 
-    await fireEvent.press(screen.getByText('Bagikan'));
+    await fireEvent.press(screen.getByRole('button', { name: 'Bagikan' }));
+    await fireEvent.press(await screen.findByRole('button', { name: 'Kirim teks rekap' }));
 
     expect(await screen.findByText('Berbagi gagal')).toBeOnTheScreen();
     expect(copyMock).toHaveBeenCalled();
@@ -189,6 +250,15 @@ describe('SplitSummaryScreen', () => {
     expect(screen.getByText('Biaya layanan')).toBeOnTheScreen();
     expect(screen.getByText('Pajak')).toBeOnTheScreen();
     expect(screen.getByText('Pesanan')).toBeOnTheScreen();
+  });
+
+  it('mengarahkan ke Edit bagi pesanan lewat shortcut header', async () => {
+    await renderScreen();
+    expect(await screen.findByText('Andi')).toBeOnTheScreen();
+
+    await fireEvent.press(screen.getByRole('button', { name: 'Edit bagi pesanan' }));
+
+    expect(navigate).toHaveBeenCalledWith('AssignItems', { billId: 'bill-1' });
   });
 
   it('menampilkan peringatan dan jalan keluar saat ada item belum ditugaskan', async () => {
@@ -218,6 +288,7 @@ describe('SplitSummaryScreen', () => {
     expect(await screen.findByText('Andi')).toBeOnTheScreen();
 
     await fireEvent.press(screen.getByText('Rp 500'));
+    await fireEvent.press(screen.getByText('Pratinjau pesan WhatsApp'));
 
     await waitFor(() => {
       expect(updateModeMock).toHaveBeenCalledWith('bill-1', 500);
