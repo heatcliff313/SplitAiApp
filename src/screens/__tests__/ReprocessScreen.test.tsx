@@ -17,6 +17,7 @@ import { setLastBillId } from '../../lib/lastBill';
 jest.mock('../../lib/receiptPicker', () => ({
   pickFromCamera: jest.fn(),
   pickFromLibrary: jest.fn(),
+  subscribeImagePaste: jest.fn(() => () => undefined),
 }));
 
 jest.mock('../../lib/receiptImage', () => ({

@@ -1,8 +1,12 @@
-import { fireEvent, render, screen } from '@testing-library/react-native';
+import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { NewBillScreen } from '../NewBillScreen';
-import { pickFromCamera, pickFromLibrary } from '../../lib/receiptPicker';
+import {
+  pickFromCamera,
+  pickFromLibrary,
+  subscribeImagePaste,
+} from '../../lib/receiptPicker';
 import {
   discardPreparedPhoto,
   prepareReceiptPhoto,
@@ -16,6 +20,7 @@ import { ensureAnonymousSession } from '../../lib/supabase';
 jest.mock('../../lib/receiptPicker', () => ({
   pickFromCamera: jest.fn(),
   pickFromLibrary: jest.fn(),
+  subscribeImagePaste: jest.fn(() => () => undefined),
 }));
 
 jest.mock('../../lib/receiptImage', () => ({
@@ -50,6 +55,7 @@ const processMock = processReceipt as jest.MockedFunction<typeof processReceipt>
 const enqueueMock = enqueuePendingUpload as jest.MockedFunction<typeof enqueuePendingUpload>;
 const sessionMock = ensureAnonymousSession as jest.MockedFunction<typeof ensureAnonymousSession>;
 const lastBillMock = setLastBillId as jest.MockedFunction<typeof setLastBillId>;
+const pasteMock = subscribeImagePaste as jest.MockedFunction<typeof subscribeImagePaste>;
 
 const photo = {
   uri: 'file:///tmp/struk.jpg',
@@ -265,6 +271,19 @@ describe('NewBillScreen', () => {
     await fireEvent.press(screen.getByText('Ganti foto'));
 
     expect(discardMock).toHaveBeenCalledWith('file:///cache/pertama.jpg');
+  });
+
+  it('menampilkan pratinjau saat gambar ditempel dari clipboard', async () => {
+    await renderScreen();
+    expect(pasteMock).toHaveBeenCalledTimes(1);
+
+    const onPaste = pasteMock.mock.calls[0][0];
+    await act(async () => {
+      onPaste({ status: 'picked', photo: { ...photo, source: 'library' } });
+    });
+
+    expect(await screen.findByTestId('preview-image')).toBeOnTheScreen();
+    expect(prepareMock).toHaveBeenCalledTimes(1);
   });
 
   it('menampilkan pesan saat foto tidak dapat dibaca', async () => {
