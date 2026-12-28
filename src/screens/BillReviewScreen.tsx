@@ -2,6 +2,7 @@ import { useCallback, useState } from 'react';
 import { ActivityIndicator, Modal, Pressable, StyleSheet, Text, View } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useFocusEffect } from '@react-navigation/native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Badge } from '../components/Badge';
 import { BillShareCard } from '../components/BillShareCard';
@@ -49,6 +50,7 @@ type ViewState =
 
 export function BillReviewScreen({ route, navigation }: BillReviewScreenProps) {
   const { billId } = route.params;
+  const insets = useSafeAreaInsets();
   const [state, setState] = useState<ViewState>({ status: 'loading' });
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [moreVisible, setMoreVisible] = useState(false);
@@ -342,7 +344,12 @@ export function BillReviewScreen({ route, navigation }: BillReviewScreenProps) {
         animationType="fade"
         onRequestClose={() => setMoreVisible(false)}
       >
-        <View style={styles.sheetRoot}>
+        <View
+          style={[
+            styles.sheetRoot,
+            { paddingBottom: Math.max(insets.bottom, spacing.lg) },
+          ]}
+        >
           <Pressable
             style={styles.sheetBackdrop}
             accessibilityLabel="Tutup opsi lainnya"
@@ -635,6 +642,7 @@ const styles = StyleSheet.create({
   sheetRoot: {
     flex: 1,
     justifyContent: 'flex-end',
+    paddingHorizontal: spacing.lg,
   },
   sheetBackdrop: {
     position: 'absolute',
@@ -647,11 +655,10 @@ const styles = StyleSheet.create({
   sheet: {
     ...shadows.nav,
     width: '100%',
-    maxWidth: 480,
+    maxWidth: 460,
     alignSelf: 'center',
     backgroundColor: colors.surface,
-    borderTopLeftRadius: radii.xl,
-    borderTopRightRadius: radii.xl,
+    borderRadius: radii.xl,
     borderWidth: 1,
     borderColor: colors.border,
     padding: spacing.lg,
