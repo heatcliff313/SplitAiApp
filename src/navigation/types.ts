@@ -9,4 +9,5 @@ export type RootStackParamList = {
   AssignItems: { billId: string };
   SplitSummary: { billId: string };
   Settings: undefined;
+  SharedBill: { token: string };
 };

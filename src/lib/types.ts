@@ -29,6 +29,8 @@ export type BillItem = {
   lineTotal: number;
   position: number;
   uncertain: boolean;
+  addedByGuest?: boolean;
+  addedByName?: string | null;
 };
 
 export type Participant = {
