@@ -29,6 +29,7 @@ import { HomeScreen } from './src/screens/HomeScreen';
 import { ParticipantsScreen } from './src/screens/ParticipantsScreen';
 import { ReprocessScreen } from './src/screens/ReprocessScreen';
 import { SettingsScreen } from './src/screens/SettingsScreen';
+import { SharedBillScreen } from './src/screens/SharedBillScreen';
 import { SplitSummaryScreen } from './src/screens/SplitSummaryScreen';
 import { NewBillScreen } from './src/screens/NewBillScreen';
 import { colors } from './src/theme';
@@ -62,6 +63,7 @@ const linking: LinkingOptions<RootStackParamList> = {
       Home: '',
       NewBill: 'scan',
       Settings: 'settings',
+      SharedBill: 's/:token',
       BillReview: 'bill/:billId',
       EditItems: 'bill/:billId/items',
       EditCharges: 'bill/:billId/charges',
@@ -149,6 +151,11 @@ export default function App() {
             name="Settings"
             component={SettingsScreen}
             options={{ title: 'Pengaturan', headerShown: false }}
+          />
+          <Stack.Screen
+            name="SharedBill"
+            component={SharedBillScreen}
+            options={{ title: 'Tagihan Bersama', headerShown: false }}
           />
         </Stack.Navigator>
         </NavigationContainer>

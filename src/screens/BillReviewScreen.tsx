@@ -3,6 +3,7 @@ import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 
 import { Badge } from '../components/Badge';
+import { BillShareCard } from '../components/BillShareCard';
 import { Button } from '../components/Button';
 import { Card } from '../components/Card';
 import { Notice } from '../components/Notice';
@@ -198,6 +199,24 @@ export function BillReviewScreen({ route, navigation }: BillReviewScreenProps) {
         ) : null}
       </Card>
 
+      <BillShareCard
+        billId={billId}
+        billTitle={bill.title}
+        onShareEnabled={() =>
+          setState((current) =>
+            current.status === 'ready'
+              ? {
+                  ...current,
+                  detail: {
+                    ...current.detail,
+                    bill: { ...current.detail.bill, status: 'shared' },
+                  },
+                }
+              : current,
+          )
+        }
+      />
+
       <SectionTitle title="Item" subtitle={`${items.length} item terbaca dari struk.`} />
 
       {items.length === 0 ? (
@@ -364,6 +383,12 @@ function ItemRow({ item }: { item: BillItem }) {
         <View style={styles.itemTitleRow}>
           <Text style={styles.itemName}>{item.name}</Text>
           {item.uncertain ? <Badge label="Periksa" tone="warning" /> : null}
+          {item.addedByGuest ? (
+            <Badge
+              label={item.addedByName ? `Tambahan · ${item.addedByName}` : 'Item tambahan'}
+              tone="success"
+            />
+          ) : null}
         </View>
         <Text style={styles.itemMeta}>
           {item.qty} x {formatIDR(item.unitPrice)}
