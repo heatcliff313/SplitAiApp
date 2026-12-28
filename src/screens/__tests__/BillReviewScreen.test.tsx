@@ -28,6 +28,23 @@ jest.mock('../../lib/pendingDeletions', () => ({
   enqueuePendingDeletion: jest.fn(),
 }));
 
+jest.mock('../../lib/sharedBills', () => ({
+  getBillShareConfig: jest.fn().mockResolvedValue({
+    shareToken: null,
+    shareEnabled: false,
+    shareLocked: false,
+    shareAllowAddItems: false,
+    shareExpiresAt: null,
+  }),
+  configureBillShare: jest.fn(),
+  buildSharedBillUrl: (token: string) => `https://split-dev.krusiawan.my.id/s/${token}`,
+}));
+
+jest.mock('../../lib/shareActions', () => ({
+  copyShareText: jest.fn().mockResolvedValue(true),
+  shareShareText: jest.fn().mockResolvedValue({ status: 'shared' }),
+}));
+
 const getDetailMock = getBillDetail as jest.MockedFunction<typeof getBillDetail>;
 const deleteBillMock = deleteBill as jest.MockedFunction<typeof deleteBill>;
 const deleteReceiptMock = deleteReceipt as jest.MockedFunction<typeof deleteReceipt>;
