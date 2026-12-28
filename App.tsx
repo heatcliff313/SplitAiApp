@@ -1,5 +1,6 @@
 import { useEffect } from 'react';
-import { AppState, Platform, StyleSheet, View } from 'react-native';
+import { AppState, Platform, Pressable, StyleSheet, View } from 'react-native';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import {
   DefaultTheme,
   NavigationContainer,
@@ -99,12 +100,33 @@ export default function App() {
         <NavigationContainer theme={navigationTheme} linking={linking}>
         <StatusBar style="dark" />
         <Stack.Navigator
-          screenOptions={{
+          screenOptions={({ navigation, route }) => ({
             headerShadowVisible: false,
             headerStyle: { backgroundColor: colors.background },
             headerTintColor: colors.text,
             contentStyle: { backgroundColor: colors.background },
-          }}
+            headerLeft:
+              Platform.OS === 'web' && !navigation.canGoBack() && route.name !== 'Home'
+                ? () => (
+                    <Pressable
+                      accessibilityRole="button"
+                      accessibilityLabel="Kembali"
+                      onPress={() => {
+                        const billId = (route.params as { billId?: unknown } | undefined)
+                          ?.billId;
+                        if (typeof billId === 'string' && route.name !== 'BillReview') {
+                          navigation.navigate('BillReview', { billId });
+                        } else {
+                          navigation.navigate('Home');
+                        }
+                      }}
+                      style={styles.fallbackBack}
+                    >
+                      <Ionicons name="arrow-back" size={22} color={colors.text} />
+                    </Pressable>
+                  )
+                : undefined,
+          })}
         >
           <Stack.Screen name="Home" component={HomeScreen} options={{ headerShown: false }} />
           <Stack.Screen
@@ -174,5 +196,9 @@ const styles = StyleSheet.create({
   webShell: {
     flex: 1,
     backgroundColor: colors.background,
+  },
+  fallbackBack: {
+    paddingHorizontal: 12,
+    paddingVertical: 8,
   },
 });
