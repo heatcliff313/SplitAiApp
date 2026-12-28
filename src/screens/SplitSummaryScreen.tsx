@@ -1,14 +1,17 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
+  Modal,
   Platform,
   Pressable,
   StyleSheet,
+  Switch,
   Text,
   Vibration,
   View,
 } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Badge } from '../components/Badge';
 import { Button } from '../components/Button';
@@ -35,13 +38,15 @@ import { getParticipants } from '../lib/participants';
 import { applyRounding } from '../lib/rounding';
 import { getSettings } from '../lib/settings';
 import { copyShareText, shareShareText } from '../lib/shareActions';
-import { buildShareText } from '../lib/shareText';
+import { exportShareCardPng, isShareCardSupported } from '../lib/shareCard';
+import { buildSharedBillUrl, getBillShareConfig } from '../lib/sharedBills';
+import { buildShareText, type ShareDetailMode } from '../lib/shareText';
 import {
   calculateSplit,
   type SplitParticipantResult,
 } from '../lib/split';
 import type { Participant, RoundIncrement } from '../lib/types';
-import { colors, radii, spacing, typography } from '../theme';
+import { colors, radii, shadows, spacing, typography } from '../theme';
 
 type SplitSummaryScreenProps = {
   route: { params: { billId: string } };
@@ -53,8 +58,15 @@ type SplitSummaryScreenProps = {
   };
 };
 
+type ActionFeedback = {
+  tone: 'success' | 'warning' | 'error' | 'info';
+  title: string;
+  message: string;
+};
+
 export function SplitSummaryScreen({ route, navigation }: SplitSummaryScreenProps) {
   const { billId } = route.params;
+  const insets = useSafeAreaInsets();
   const [view, setView] = useState<'loading' | 'ready' | 'error'>('loading');
   const [detail, setDetail] = useState<BillDetail | null>(null);
   const [participants, setParticipants] = useState<Participant[]>([]);
@@ -65,21 +77,42 @@ export function SplitSummaryScreen({ route, navigation }: SplitSummaryScreenProp
   const [savingMode, setSavingMode] = useState(false);
   const [modeError, setModeError] = useState('');
   const [paymentNote, setPaymentNote] = useState('');
-  const [actionMessage, setActionMessage] = useState<{
-    tone: 'success' | 'warning' | 'error' | 'info';
-    title: string;
-    message: string;
-  } | null>(null);
+  const [shareUrl, setShareUrl] = useState<string | null>(null);
+  const [includeLink, setIncludeLink] = useState(true);
+  const [detailMode, setDetailMode] = useState<ShareDetailMode>('ringkas');
+  const [previewOpen, setPreviewOpen] = useState(false);
+  const [shareSheetOpen, setShareSheetOpen] = useState(false);
+  const [exportingImage, setExportingImage] = useState(false);
+  const [copiedRecently, setCopiedRecently] = useState(false);
+  const [actionMessage, setActionMessage] = useState<ActionFeedback | null>(null);
+  const feedbackTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (feedbackTimerRef.current) clearTimeout(feedbackTimerRef.current);
+    };
+  }, []);
+
+  const showFeedback = (feedback: ActionFeedback, copied = false) => {
+    setActionMessage(feedback);
+    setCopiedRecently(copied);
+    if (feedbackTimerRef.current) clearTimeout(feedbackTimerRef.current);
+    feedbackTimerRef.current = setTimeout(() => {
+      setCopiedRecently(false);
+    }, 2200);
+  };
 
   const load = useCallback(async () => {
     setView('loading');
     try {
-      const [billDetail, participantList, assignmentMap, settings] = await Promise.all([
-        getBillDetail(billId),
-        getParticipants(billId),
-        getItemAssignments(billId),
-        getSettings(),
-      ]);
+      const [billDetail, participantList, assignmentMap, settings, shareConfig] =
+        await Promise.all([
+          getBillDetail(billId),
+          getParticipants(billId),
+          getItemAssignments(billId),
+          getSettings(),
+          getBillShareConfig(billId).catch(() => null),
+        ]);
       setDetail(billDetail);
       setParticipants(participantList);
       setAssignments(assignmentMap);
@@ -87,6 +120,11 @@ export function SplitSummaryScreen({ route, navigation }: SplitSummaryScreenProp
         billDetail.bill.roundIncrement ?? settings.defaultRoundIncrement,
       );
       setPaymentNote(settings.paymentNote);
+      setShareUrl(
+        shareConfig?.shareEnabled && shareConfig.shareToken
+          ? buildSharedBillUrl(shareConfig.shareToken)
+          : null,
+      );
       setView('ready');
     } catch (error) {
       setLoadError(getErrorMessage(error));
@@ -216,21 +254,45 @@ export function SplitSummaryScreen({ route, navigation }: SplitSummaryScreenProp
     (sum, participant) => sum + participant.reconciliation,
     0,
   );
-  const handleCopy = async (text: string) => {
+  const totalMismatch =
+    split.mode === 'raw' && split.computedTotal !== split.billTotal;
+  const activeShareUrl = shareUrl && includeLink ? shareUrl : null;
+
+  const shareText = buildShareText({
+    title: detail.bill.title,
+    billDate: detail.bill.billDate,
+    billTotal: detail.bill.total,
+    participants: split.participants.map((participant) => ({
+      name: participant.name,
+      total: participant.total,
+      items: participant.itemShares.map((share) => ({
+        name: share.itemName,
+        amount: share.amount,
+      })),
+      extraCharges:
+        participant.serviceCharge + participant.tax - participant.discount,
+      rounding: participant.rounding,
+    })),
+    mode: split.mode,
+    roundingDifference: split.roundingDifference,
+    roundIncrement,
+    paymentNote,
+    detailMode,
+    shareUrl: activeShareUrl,
+  });
+
+  const handleCopy = async (text: string, title = 'Tersalin', message = 'Teks rekap siap ditempel ke WhatsApp.') => {
     const copied = await copyShareText(text);
     if (copied) Vibration.vibrate(10);
-    setActionMessage(
+    showFeedback(
       copied
-        ? {
-            tone: 'success',
-            title: 'Tersalin',
-            message: 'Teks rekap ada di papan klip dan siap ditempel ke WhatsApp.',
-          }
+        ? { tone: 'success', title, message }
         : {
             tone: 'error',
             title: 'Gagal menyalin',
-            message: 'Tekan lama pada pratinjau teks untuk menyalin manual.',
+            message: 'Buka pratinjau pesan lalu salin manual.',
           },
+      copied,
     );
   };
 
@@ -244,7 +306,7 @@ export function SplitSummaryScreen({ route, navigation }: SplitSummaryScreenProp
           ? { ...current, bill: { ...current.bill, status: 'shared' } }
           : current,
       );
-      setActionMessage({
+      showFeedback({
         tone: 'success',
         title: 'Siap dibagikan',
         message: 'Teks sudah dikirim ke aplikasi yang Anda pilih.',
@@ -252,7 +314,7 @@ export function SplitSummaryScreen({ route, navigation }: SplitSummaryScreenProp
       return;
     }
     if (outcome.status === 'dismissed') {
-      setActionMessage({
+      showFeedback({
         tone: 'info',
         title: 'Dibatalkan',
         message: 'Tidak ada teks yang dibagikan.',
@@ -261,57 +323,121 @@ export function SplitSummaryScreen({ route, navigation }: SplitSummaryScreenProp
     }
 
     const copied = await copyShareText(text);
-    setActionMessage({
+    showFeedback({
       tone: 'warning',
       title: 'Berbagi gagal',
       message: copied
         ? 'Teks sudah disalin; tempel manual di WhatsApp.'
-        : 'Salin manual dari pratinjau teks di atas.',
+        : 'Salin manual dari pratinjau pesan di atas.',
     });
   };
 
-  const totalMismatch =
-    split.mode === 'raw' && split.computedTotal !== split.billTotal;
-  const shareText = buildShareText({
-    title: detail.bill.title,
-    billDate: detail.bill.billDate,
-    billTotal: detail.bill.total,
-    participants: split.participants.map((participant) => ({
-      name: participant.name,
-      total: participant.total,
-    })),
-    mode: split.mode,
-    roundingDifference: split.roundingDifference,
-    roundIncrement,
-    paymentNote,
-  });
+  const handleExportImage = async () => {
+    if (exportingImage) return;
+    setExportingImage(true);
+    try {
+      const outcome = await exportShareCardPng({
+        title: detail.bill.title,
+        billDate: detail.bill.billDate,
+        computedTotal: split.computedTotal,
+        roundingIncrement: split.mode === 'round' ? roundIncrement : 0,
+        roundingDifference: split.roundingDifference,
+        participants: split.participants.map((p) => ({
+          name: p.name,
+          total: p.total,
+          items: p.itemShares.map((share) => ({
+            name: share.itemName,
+            amount: share.amount,
+          })),
+        })),
+        detailMode,
+        paymentNote,
+        shareUrl: activeShareUrl,
+      });
+
+      if (outcome.status === 'shared') {
+        void updateBillStatus(billId, 'shared').catch(() => undefined);
+        showFeedback({
+          tone: 'success',
+          title: 'Gambar dibagikan',
+          message: 'Kartu rekap PNG siap dikirim.',
+        });
+      } else if (outcome.status === 'downloaded') {
+        showFeedback({
+          tone: 'success',
+          title: 'Gambar diunduh',
+          message: 'Kartu rekap PNG tersimpan dan siap dikirim ke WA.',
+        });
+      } else {
+        showFeedback({
+          tone: 'warning',
+          title: 'Ekspor gambar',
+          message: outcome.message ?? 'Kartu PNG belum dapat dibuat.',
+        });
+      }
+    } finally {
+      setExportingImage(false);
+    }
+  };
 
   return (
-    <Screen safeTop={false}
+    <Screen
+      safeTop={false}
       header={<Stepper steps={['Struk', 'Peserta', 'Bagi']} current={2} />}
       contentStyle={styles.content}
       footer={
         <StickyActionBar>
-          <Button
-            label="Salin Ringkasan untuk WhatsApp"
-            onPress={() => void handleCopy(shareText)}
-          />
-          <Button
-            label="Bagikan"
-            variant="secondary"
-            onPress={() => void handleShare(shareText)}
-          />
+          {actionMessage ? (
+            <Notice
+              tone={actionMessage.tone}
+              title={actionMessage.title}
+              message={actionMessage.message}
+            />
+          ) : null}
+          <View style={styles.footerRow}>
+            <Button
+              label="Bagikan"
+              variant="secondary"
+              onPress={() => setShareSheetOpen(true)}
+              style={styles.footerSecondary}
+            />
+            <Button
+              label={copiedRecently ? 'Tersalin ✓' : 'Salin WA'}
+              onPress={() => void handleCopy(shareText)}
+              style={styles.footerPrimary}
+            />
+          </View>
         </StickyActionBar>
       }
     >
-      <SectionTitle
-        title="Ringkasan Tagihan"
-        subtitle="Total tiap peserta sudah termasuk diskon, layanan, dan pajak."
-      />
+      <View style={styles.headerRow}>
+        <View style={styles.headerTitleBox}>
+          <SectionTitle
+            title="Ringkasan Tagihan"
+            subtitle="Sudah termasuk diskon, layanan, dan pajak."
+          />
+        </View>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Edit bagi pesanan"
+          onPress={() => navigation.navigate('AssignItems', { billId })}
+          style={styles.editPill}
+        >
+          <Text style={styles.editPillText}>Edit bagi</Text>
+        </Pressable>
+      </View>
 
-      <Card title={detail.bill.title ?? 'Tagihan tanpa nama'}>
+      {/* Combined Hero Card + Pembulatan */}
+      <Card style={styles.heroCard}>
         <View style={styles.metaRow}>
-          <Text style={styles.date}>{formatDateID(detail.bill.billDate)}</Text>
+          <View style={styles.billTitleBox}>
+            <Text numberOfLines={1} style={styles.billTitle}>
+              {detail.bill.title ?? 'Tagihan tanpa nama'}
+            </Text>
+            <Text style={styles.date}>
+              {formatDateID(detail.bill.billDate)} · {split.participants.length} peserta
+            </Text>
+          </View>
           <Badge
             label={
               detail.bill.status === 'draft'
@@ -323,51 +449,50 @@ export function SplitSummaryScreen({ route, navigation }: SplitSummaryScreenProp
             tone={detail.bill.status === 'draft' ? 'warning' : 'success'}
           />
         </View>
-        <View style={styles.totalRow}>
-          <Text style={styles.totalLabel}>Total tagihan</Text>
-          <Text style={styles.totalValue} testID="summary-bill-total">
+
+        <View style={styles.heroTotalRow}>
+          <Text style={styles.heroTotal} testID="summary-bill-total">
             {formatIDR(detail.bill.total)}
           </Text>
+          {split.mode === 'round' ? (
+            <Text style={styles.heroSubTotal}>
+              Terkumpul {formatIDR(split.computedTotal)}
+            </Text>
+          ) : null}
         </View>
-        <View style={styles.totalRow}>
-          <Text style={styles.totalLabel}>Jumlah bagian peserta</Text>
-          <Text style={styles.totalValue}>{formatIDR(split.computedTotal)}</Text>
+
+        <View style={styles.roundingSection}>
+          <View style={styles.roundingHeader}>
+            <Text style={styles.roundingLabel}>Pembulatan</Text>
+            {split.mode === 'round' ? (
+              <Text style={styles.roundingDiff}>
+                Total terkumpul {formatIDR(split.computedTotal)} · Selisih pembulatan{' '}
+                {split.roundingDifference >= 0 ? '+' : ''}
+                {formatIDR(split.roundingDifference)}
+              </Text>
+            ) : (
+              <Text style={styles.roundingHint}>Nominal eksak</Text>
+            )}
+          </View>
+          <SegmentedControl
+            options={[
+              { label: 'Eksak', value: '0' },
+              { label: 'Rp 100', value: '100' },
+              { label: 'Rp 500', value: '500' },
+              { label: 'Rp 1.000', value: '1000' },
+            ]}
+            value={String(roundIncrement)}
+            onChange={(value) =>
+              void changeRoundIncrement(Number(value) as RoundIncrement)
+            }
+            disabled={savingMode}
+          />
+          {savingMode ? <Text style={styles.helper}>Menyimpan pilihan...</Text> : null}
+          {modeError ? (
+            <Notice tone="error" title="Mode gagal disimpan" message={modeError} />
+          ) : null}
         </View>
       </Card>
-
-      <Card title="Tampilan nominal">
-        <SegmentedControl
-          options={[
-            { label: 'Eksak', value: '0' },
-            { label: 'Rp 100', value: '100' },
-            { label: 'Rp 500', value: '500' },
-            { label: 'Rp 1.000', value: '1000' },
-          ]}
-          value={String(roundIncrement)}
-          onChange={(value) =>
-            void changeRoundIncrement(Number(value) as RoundIncrement)
-          }
-          disabled={savingMode}
-        />
-        <Text style={styles.helper}>
-          Mode bulat membulatkan total tiap peserta ke atas ke kelipatan yang dipilih.
-        </Text>
-        {savingMode ? <Text style={styles.helper}>Menyimpan pilihan...</Text> : null}
-        {modeError ? (
-          <Notice tone="error" title="Mode gagal disimpan" message={modeError} />
-        ) : null}
-      </Card>
-
-      {split.mode === 'round' ? (
-        <View style={styles.roundingBanner}>
-          <Ionicons name="information-circle-outline" size={16} color={colors.accentPressed} />
-          <Text style={styles.roundingText}>
-            Total terkumpul {formatIDR(split.computedTotal)} · Selisih pembulatan{' '}
-            {split.roundingDifference >= 0 ? '+' : ''}
-            {formatIDR(split.roundingDifference)}
-          </Text>
-        </View>
-      ) : null}
 
       {reconciliation !== 0 ? (
         <Notice
@@ -389,32 +514,79 @@ export function SplitSummaryScreen({ route, navigation }: SplitSummaryScreenProp
         />
       ) : null}
 
-      {split.participants.map((participant) => (
-        <ParticipantCard
-          key={participant.participantId}
-          participant={participant}
-          expanded={expandedId === participant.participantId}
-          onToggle={() => {
-            animateNextLayout();
-            setExpandedId((current) =>
-              current === participant.participantId
-                ? null
-                : participant.participantId,
-            );
-          }}
-        />
-      ))}
+      {/* Grouped Participant Card with Accordion */}
+      <Card style={styles.peopleCard}>
+        {split.participants.map((participant, index) => (
+          <View key={participant.participantId}>
+            {index > 0 ? <View style={styles.personDivider} /> : null}
+            <ParticipantRow
+              participant={participant}
+              expanded={expandedId === participant.participantId}
+              onToggle={() => {
+                animateNextLayout();
+                setExpandedId((current) =>
+                  current === participant.participantId
+                    ? null
+                    : participant.participantId,
+                );
+              }}
+            />
+          </View>
+        ))}
+      </Card>
 
-      <Card title="Pratinjau WhatsApp">
-        <Text selectable style={styles.shareText} testID="share-text">
-          {shareText}
-        </Text>
-        {actionMessage ? (
-          <Notice
-            tone={actionMessage.tone}
-            title={actionMessage.title}
-            message={actionMessage.message}
+      {/* Compact Format Bagikan Card */}
+      <Card style={styles.formatCard}>
+        <View style={styles.formatRow}>
+          <Text style={styles.formatLabel}>Format pesan</Text>
+          <View style={styles.formatToggle}>
+            <SegmentedControl
+              options={[
+                { label: 'Ringkas', value: 'ringkas' },
+                { label: 'Lengkap', value: 'lengkap' },
+              ]}
+              value={detailMode}
+              onChange={(value) => setDetailMode(value as ShareDetailMode)}
+            />
+          </View>
+        </View>
+
+        {shareUrl ? (
+          <View style={styles.linkToggleRow}>
+            <Text style={styles.linkToggleLabel}>Sertakan link sharing interaktif</Text>
+            <Switch
+              accessibilityLabel="Sertakan link sharing interaktif"
+              value={includeLink}
+              onValueChange={setIncludeLink}
+              trackColor={{ false: colors.border, true: colors.accent }}
+            />
+          </View>
+        ) : null}
+      </Card>
+
+      {/* Collapsible Pratinjau WhatsApp */}
+      <Card style={styles.previewCard}>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityState={{ expanded: previewOpen }}
+          onPress={() => {
+            animateNextLayout();
+            setPreviewOpen((current) => !current);
+          }}
+          style={styles.previewHeader}
+        >
+          <Text style={styles.previewTitle}>Pratinjau pesan WhatsApp</Text>
+          <Ionicons
+            name={previewOpen ? 'chevron-up' : 'chevron-down'}
+            size={18}
+            color={colors.textMuted}
           />
+        </Pressable>
+
+        {previewOpen ? (
+          <Text selectable style={styles.shareText} testID="share-text">
+            {shareText}
+          </Text>
         ) : null}
       </Card>
 
@@ -423,11 +595,114 @@ export function SplitSummaryScreen({ route, navigation }: SplitSummaryScreenProp
         {formatIDR(split.serviceCharge)} · pajak {formatIDR(split.tax)}.
       </Text>
       <Text style={styles.buildTag}>Build {APP_BUILD}</Text>
+
+      {/* Floating Share Action Sheet */}
+      <Modal
+        visible={shareSheetOpen}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setShareSheetOpen(false)}
+      >
+        <View
+          style={[
+            styles.sheetRoot,
+            { paddingBottom: Math.max(insets.bottom, spacing.lg) },
+          ]}
+        >
+          <Pressable
+            style={styles.sheetBackdrop}
+            accessibilityLabel="Tutup menu bagikan"
+            onPress={() => setShareSheetOpen(false)}
+          />
+          <View style={styles.sheet}>
+            <View style={styles.sheetHeader}>
+              <Text style={styles.sheetTitle}>Bagikan Tagihan</Text>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Tutup"
+                onPress={() => setShareSheetOpen(false)}
+                style={styles.sheetClose}
+              >
+                <Ionicons name="close" size={18} color={colors.text} />
+              </Pressable>
+            </View>
+
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Kirim teks rekap"
+              onPress={() => {
+                setShareSheetOpen(false);
+                void handleShare(shareText);
+              }}
+              style={({ pressed }) => [styles.sheetItem, pressed ? styles.sheetItemPressed : null]}
+            >
+              <Ionicons name="chatbubble-outline" size={20} color={colors.text} />
+              <View style={styles.sheetItemText}>
+                <Text style={styles.sheetItemLabel}>Kirim teks rekap (WhatsApp)</Text>
+                <Text style={styles.sheetItemSub}>
+                  Format {detailMode === 'lengkap' ? 'lengkap dengan item' : 'ringkas'}
+                </Text>
+              </View>
+            </Pressable>
+
+            {isShareCardSupported ? (
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Simpan kartu gambar PNG"
+                disabled={exportingImage}
+                onPress={() => {
+                  setShareSheetOpen(false);
+                  void handleExportImage();
+                }}
+                style={({ pressed }) => [
+                  styles.sheetItem,
+                  pressed ? styles.sheetItemPressed : null,
+                ]}
+              >
+                <Ionicons name="image-outline" size={20} color={colors.accentPressed} />
+                <View style={styles.sheetItemText}>
+                  <Text style={styles.sheetItemLabel}>Simpan / kirim kartu gambar (PNG)</Text>
+                  <Text style={styles.sheetItemSub}>
+                    Tampilan rapi seperti struk untuk grup WA
+                  </Text>
+                </View>
+              </Pressable>
+            ) : null}
+
+            {shareUrl ? (
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Salin link sharing"
+                onPress={() => {
+                  setShareSheetOpen(false);
+                  void handleCopy(
+                    shareUrl,
+                    'Link tersalin',
+                    'Link sharing interaktif siap dikirim ke teman.',
+                  );
+                }}
+                style={({ pressed }) => [
+                  styles.sheetItem,
+                  pressed ? styles.sheetItemPressed : null,
+                ]}
+              >
+                <Ionicons name="link-outline" size={20} color={colors.text} />
+                <View style={styles.sheetItemText}>
+                  <Text style={styles.sheetItemLabel}>Salin link sharing interaktif</Text>
+                  <Text numberOfLines={1} style={styles.sheetItemSub}>
+                    {shareUrl.replace(/^https?:\/\//, '')}
+                  </Text>
+                </View>
+              </Pressable>
+            ) : null}
+          </View>
+        </View>
+      </Modal>
     </Screen>
   );
 }
 
-function ParticipantCard({
+function ParticipantRow({
   participant,
   expanded,
   onToggle,
@@ -437,7 +712,7 @@ function ParticipantCard({
   onToggle: () => void;
 }) {
   return (
-    <Card>
+    <View style={styles.participantBlock}>
       <Pressable
         accessibilityRole="button"
         accessibilityState={{ expanded }}
@@ -447,22 +722,38 @@ function ParticipantCard({
         onPress={onToggle}
         style={styles.participantHeader}
       >
-        <View style={styles.participantNameBox}>
-          <View style={styles.participantIdentity}>
-            <Avatar name={participant.name} size={38} />
-            <View style={styles.participantText}>
-              <Text style={styles.participantName}>{participant.name}</Text>
-              <Text style={styles.participantHint}>
-                {expanded ? 'Tutup rincian' : 'Lihat rincian'}
-              </Text>
-            </View>
-          </View>
+        <View style={styles.participantIdentity}>
+          <Avatar name={participant.name} size={34} />
+          <Text numberOfLines={1} style={styles.participantName}>
+            {participant.name}
+          </Text>
         </View>
-        <Text style={styles.participantTotal}>{formatIDR(participant.total)}</Text>
+        <View style={styles.participantRight}>
+          <Text style={styles.participantTotal}>{formatIDR(participant.total)}</Text>
+          <Ionicons
+            name={expanded ? 'chevron-up' : 'chevron-down'}
+            size={18}
+            color={colors.textMuted}
+          />
+        </View>
       </Pressable>
 
       {expanded ? (
         <View style={styles.breakdown}>
+          {participant.itemShares.length > 0 ? (
+            <View style={styles.itemShares}>
+              <Text style={styles.itemSharesTitle}>Pesanan</Text>
+              {participant.itemShares.map((share) => (
+                <View
+                  key={`${participant.participantId}-${share.itemId}`}
+                  style={styles.breakdownRow}
+                >
+                  <Text style={styles.breakdownLabel}>{share.itemName}</Text>
+                  <Text style={styles.breakdownValue}>{formatIDR(share.amount)}</Text>
+                </View>
+              ))}
+            </View>
+          ) : null}
           <BreakdownRow label="Dasar pesanan" value={formatIDR(participant.base)} />
           <BreakdownRow
             label="Diskon"
@@ -481,19 +772,9 @@ function ParticipantCard({
           ) : null}
           <View style={styles.breakdownDivider} />
           <BreakdownRow label="Total" value={formatIDR(participant.total)} emphasis />
-          {participant.itemShares.length > 0 ? (
-            <View style={styles.itemShares}>
-              <Text style={styles.itemSharesTitle}>Pesanan</Text>
-              {participant.itemShares.map((share) => (
-                <Text key={`${participant.participantId}-${share.itemId}`} style={styles.itemShare}>
-                  {share.itemName}: {formatIDR(share.amount)}
-                </Text>
-              ))}
-            </View>
-          ) : null}
         </View>
       ) : null}
-    </Card>
+    </View>
   );
 }
 
@@ -525,97 +806,146 @@ const styles = StyleSheet.create({
     paddingVertical: spacing.xl,
   },
   helper: {
-    fontSize: typography.small,
+    fontSize: typography.tiny,
     color: colors.textMuted,
   },
-  metaRow: {
+  headerRow: {
     flexDirection: 'row',
-    alignItems: 'center',
+    alignItems: 'flex-start',
     justifyContent: 'space-between',
     gap: spacing.sm,
   },
-  date: {
+  headerTitleBox: {
     flex: 1,
-    fontSize: typography.small,
-    color: colors.textMuted,
+    minWidth: 0,
   },
-  totalRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: spacing.md,
-  },
-  totalLabel: {
-    fontSize: typography.small,
-    color: colors.textMuted,
-  },
-  totalValue: {
-    fontSize: typography.subheading,
-    fontWeight: '800',
-    color: colors.text,
-    fontVariant: ['tabular-nums'],
-  },
-  roundingBanner: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.xs,
+  editPill: {
     paddingHorizontal: spacing.md,
-    paddingVertical: spacing.sm,
+    paddingVertical: 6,
     borderRadius: radii.pill,
     backgroundColor: colors.accentSoft,
     borderWidth: 1,
     borderColor: '#A7F3D0',
+    marginTop: spacing.xs,
   },
-  roundingText: {
-    flex: 1,
+  editPillText: {
     fontSize: typography.tiny,
+    fontWeight: '800',
     color: colors.accentPressed,
-    fontWeight: '600',
   },
-  modeRow: {
+  heroCard: {
+    gap: spacing.md,
+  },
+  metaRow: {
     flexDirection: 'row',
+    alignItems: 'flex-start',
+    justifyContent: 'space-between',
     gap: spacing.sm,
   },
-  modeButton: {
+  billTitleBox: {
     flex: 1,
+    minWidth: 0,
+    gap: 2,
+  },
+  billTitle: {
+    fontSize: typography.subheading,
+    fontWeight: '800',
+    color: colors.text,
+  },
+  date: {
+    fontSize: typography.tiny,
+    color: colors.textMuted,
+  },
+  heroTotalRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'baseline',
+    justifyContent: 'space-between',
+    gap: spacing.sm,
+  },
+  heroTotal: {
+    fontSize: typography.title,
+    fontWeight: '800',
+    color: colors.text,
+    fontVariant: ['tabular-nums'],
+    letterSpacing: -0.5,
+  },
+  heroSubTotal: {
+    fontSize: typography.tiny,
+    fontWeight: '700',
+    color: colors.accentPressed,
+    fontVariant: ['tabular-nums'],
+  },
+  roundingSection: {
+    gap: spacing.sm,
+    paddingTop: spacing.md,
+    borderTopWidth: 1,
+    borderTopColor: colors.border,
+  },
+  roundingHeader: {
+    gap: 2,
+  },
+  roundingLabel: {
+    fontSize: typography.tiny,
+    fontWeight: '700',
+    color: colors.textMuted,
+    textTransform: 'uppercase',
+    letterSpacing: 0.3,
+  },
+  roundingDiff: {
+    fontSize: typography.tiny,
+    fontWeight: '600',
+    color: colors.accentPressed,
+  },
+  roundingHint: {
+    fontSize: typography.tiny,
+    color: colors.textMuted,
+  },
+  peopleCard: {
+    paddingVertical: spacing.xs,
+    gap: 0,
+  },
+  personDivider: {
+    height: 1,
+    backgroundColor: colors.border,
+  },
+  participantBlock: {
+    paddingVertical: spacing.sm,
   },
   participantHeader: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    gap: spacing.md,
-    minHeight: 48,
-  },
-  participantNameBox: {
-    flex: 1,
-    gap: spacing.xs,
+    gap: spacing.sm,
+    minHeight: 46,
   },
   participantIdentity: {
+    flex: 1,
+    minWidth: 0,
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.sm,
   },
-  participantText: {
-    flex: 1,
-    gap: 2,
-  },
   participantName: {
-    fontSize: typography.subheading,
+    flexShrink: 1,
+    fontSize: typography.body,
     fontWeight: '700',
     color: colors.text,
   },
-  participantHint: {
-    fontSize: typography.tiny,
-    color: colors.textMuted,
+  participantRight: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.xs,
   },
   participantTotal: {
-    fontSize: typography.subheading,
+    fontSize: typography.body,
     fontWeight: '800',
     color: colors.primary,
     fontVariant: ['tabular-nums'],
   },
   breakdown: {
     gap: spacing.xs,
+    marginTop: spacing.sm,
     paddingTop: spacing.sm,
     borderTopWidth: 1,
     borderTopColor: colors.border,
@@ -625,9 +955,11 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     gap: spacing.md,
-    minHeight: 26,
+    minHeight: 24,
   },
   breakdownLabel: {
+    flex: 1,
+    minWidth: 0,
     fontSize: typography.small,
     color: colors.textMuted,
   },
@@ -648,30 +980,88 @@ const styles = StyleSheet.create({
     marginVertical: spacing.xs,
   },
   itemShares: {
-    gap: spacing.xs,
-    paddingTop: spacing.xs,
+    gap: 2,
+    paddingBottom: spacing.xs,
+    borderBottomWidth: 1,
+    borderBottomColor: colors.border,
+    marginBottom: spacing.xs,
   },
   itemSharesTitle: {
     fontSize: typography.tiny,
     fontWeight: '700',
     color: colors.textMuted,
   },
-  itemShare: {
-    fontSize: typography.tiny,
-    color: colors.textMuted,
-  },
-  shareActions: {
-    flexDirection: 'row',
+  formatCard: {
+    paddingVertical: spacing.md,
     gap: spacing.sm,
   },
-  shareButton: {
+  formatRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: spacing.md,
+  },
+  formatLabel: {
+    fontSize: typography.small,
+    fontWeight: '700',
+    color: colors.text,
+  },
+  formatToggle: {
     flex: 1,
+    maxWidth: 210,
+  },
+  linkToggleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: spacing.md,
+    paddingTop: spacing.sm,
+    borderTopWidth: 1,
+    borderTopColor: colors.border,
+  },
+  linkToggleLabel: {
+    flex: 1,
+    fontSize: typography.tiny,
+    fontWeight: '600',
+    color: colors.textMuted,
+  },
+  previewCard: {
+    paddingVertical: spacing.md,
+  },
+  previewHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: spacing.sm,
+    minHeight: 32,
+  },
+  previewTitle: {
+    fontSize: typography.small,
+    fontWeight: '700',
+    color: colors.text,
   },
   shareText: {
     fontFamily: Platform.OS === 'ios' ? 'Menlo' : 'monospace',
     fontSize: typography.small,
     lineHeight: 21,
     color: colors.text,
+    paddingTop: spacing.sm,
+    borderTopWidth: 1,
+    borderTopColor: colors.border,
+  },
+  footerRow: {
+    flexDirection: 'row',
+    gap: spacing.sm,
+  },
+  footerSecondary: {
+    flex: 1,
+    minWidth: 0,
+    paddingHorizontal: spacing.sm,
+  },
+  footerPrimary: {
+    flex: 1.5,
+    minWidth: 0,
+    paddingHorizontal: spacing.sm,
   },
   footer: {
     fontSize: typography.tiny,
@@ -682,5 +1072,76 @@ const styles = StyleSheet.create({
     fontSize: typography.tiny,
     color: colors.textMuted,
     textAlign: 'center',
+  },
+  sheetRoot: {
+    flex: 1,
+    justifyContent: 'flex-end',
+    paddingHorizontal: spacing.lg,
+  },
+  sheetBackdrop: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    backgroundColor: 'rgba(15, 23, 42, 0.45)',
+  },
+  sheet: {
+    ...shadows.nav,
+    width: '100%',
+    maxWidth: 460,
+    alignSelf: 'center',
+    backgroundColor: colors.surface,
+    borderRadius: radii.xl,
+    borderWidth: 1,
+    borderColor: colors.border,
+    padding: spacing.lg,
+    gap: spacing.xs,
+  },
+  sheetHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingBottom: spacing.sm,
+    borderBottomWidth: 1,
+    borderBottomColor: colors.border,
+  },
+  sheetTitle: {
+    fontSize: typography.subheading,
+    fontWeight: '800',
+    color: colors.text,
+  },
+  sheetClose: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    backgroundColor: colors.surfaceMuted,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  sheetItem: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.md,
+    minHeight: 52,
+    paddingHorizontal: spacing.sm,
+    borderRadius: radii.md,
+  },
+  sheetItemPressed: {
+    backgroundColor: colors.surfaceMuted,
+  },
+  sheetItemText: {
+    flex: 1,
+    minWidth: 0,
+    gap: 1,
+  },
+  sheetItemLabel: {
+    fontSize: typography.small,
+    fontWeight: '700',
+    color: colors.text,
+  },
+  sheetItemSub: {
+    fontSize: typography.tiny,
+    color: colors.textMuted,
   },
 });
